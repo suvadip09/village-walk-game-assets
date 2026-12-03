@@ -2,89 +2,85 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Village Walk — Side-Scroller Demo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+<title>Village Walk — Endless Side-Scroller</title>
 <style>
   :root { color-scheme: light; }
-  html,body { margin:0; height:100%; }
-  body { font-family:system-ui,sans-serif; background:#0f1722; color:#eef;
-         display:flex; flex-direction:column; align-items:center; gap:10px; padding:10px; }
-  h1 { font-size:16px; margin:4px 0; font-weight:600; }
-  #stage { width:min(96vw,960px); position:relative; }
-  canvas { width:100%; height:auto; display:block; border-radius:12px;
-           box-shadow:0 10px 36px rgba(0,0,0,.45); background:#8ecbff; touch-action:none; }
-  .ctl { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; font-size:13px; }
-  .ctl button { background:#2d6cdf; color:#fff; border:0; font-weight:700;
-             padding:10px 16px; border-radius:10px; font-size:15px; cursor:pointer; }
-  .hint { font-size:12px; opacity:.8; }
+  html,body { margin:0; height:100%; overflow:hidden; background:#8ecbff;
+              font-family:system-ui,sans-serif; }
+  #c { position:fixed; inset:0; width:100vw; height:100vh; display:block; touch-action:none; }
+  #ctl { position:fixed; left:50%; bottom:18px; transform:translateX(-50%);
+         display:flex; gap:12px; z-index:5; }
+  #ctl button { background:rgba(45,108,223,.92); color:#fff; border:0; font-weight:700;
+         padding:12px 20px; border-radius:12px; font-size:16px; cursor:pointer;
+         box-shadow:0 4px 14px rgba(0,0,0,.3); }
+  #ctl button:active { transform:translateY(1px); }
+  #jump { background:rgba(255,160,0,.95); color:#3a2a00; }
 </style>
 </head>
 <body>
-  <h1>🏞️ Village Walk — side-scrolling demo</h1>
-  <div id="stage">
-    <canvas id="c" width="960" height="540"></canvas>
-  </div>
-  <div class="ctl">
-    <button id="auto">▶ Auto-walk</button>
-    <button id="left">◀</button>
+  <canvas id="c"></canvas>
+  <div id="ctl">
+    <button id="pause">⏸ Pause</button>
     <button id="jump">⤴ Jump</button>
-    <button id="right">▶</button>
     <button id="reset">↻ Restart</button>
   </div>
-  <div class="hint">The character walks across the parallax village using the sprite
-    sheet, with the props placed in the world. Keys: ← → walk · Space/↑ jump · or tap the buttons.</div>
 
 <!-- sprite frame map, emitted by build_spritesheet.py (sets window.SPRITE_JSON) -->
 <script src="../assets/sprites/character_spritesheet.js"></script>
 <script>
-// ---- inlined manifests (no fetch, so it runs from file://) ----
-const SPRITE = { image: '../assets/sprites/character_spritesheet.png', json: null };
 const PARALLAX = [
   { file:'sky.png',  speed:0.15 },
   { file:'far.png',  speed:0.35 },
   { file:'mid.png',  speed:0.60 },
   { file:'near.png', speed:1.00 },
 ];
-// props placed in the world: file, world-x, scale (foot-anchored on the ground)
-const PROPS = [
-  { f:'mango_tree.png',   x:360,  s:0.42 },
-  { f:'hut.png',          x:720,  s:0.40 },
-  { f:'bush.png',         x:1020, s:0.30 },
-  { f:'haystack.png',     x:1300, s:0.34 },
-  { f:'signboard.png',    x:1650, s:0.34 },
-  { f:'rock.png',         x:1980, s:0.26 },
-  { f:'bullock_cart.png', x:2300, s:0.34 },
-  { f:'mango_tree.png',   x:2650, s:0.46 },
-  { f:'clay_pot.png',     x:2980, s:0.24 },
-  { f:'well.png',         x:3500, s:0.46 },
-];
-const WORLD_W = 3800, GROUND_H = 96;
+// prop file -> draw height as a fraction of the screen height (keeps proportions)
+const PROP_FRAC = {
+  'mango_tree.png':0.42, 'hut.png':0.40, 'bush.png':0.26, 'haystack.png':0.30,
+  'signboard.png':0.30, 'rock.png':0.22, 'bullock_cart.png':0.30,
+  'clay_pot.png':0.20, 'well.png':0.40,
+};
+const PROP_FILES = Object.keys(PROP_FRAC);
 
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-const W = cv.width, H = cv.height, groundY = H - GROUND_H;
+let W=0, H=0, groundY=0, GROUND_H=0;
+function resize(){
+  W = cv.width = Math.floor(window.innerWidth);
+  H = cv.height = Math.floor(window.innerHeight);
+  GROUND_H = Math.round(H*0.16);
+  groundY = H - GROUND_H;
+}
+window.addEventListener('resize', resize); resize();
 
 const assets = {};
 function loadImg(src){ return new Promise(r=>{ const i=new Image(); i.onload=()=>r(i); i.onerror=()=>r(null); i.src=src; }); }
-
 async function loadAll(){
-  const [sky,far,mid,near] = await Promise.all(PARALLAX.map(L=>loadImg('../assets/parallax/'+L.file)));
-  assets.layers = [sky,far,mid,near];
+  assets.layers = await Promise.all(PARALLAX.map(L=>loadImg('../assets/parallax/'+L.file)));
   assets.ground = await loadImg('../assets/textures/ground.png');
-  assets.sprite = await loadImg(SPRITE.image);
-  const uniq = [...new Set(PROPS.map(p=>p.f))];
-  const imgs = await Promise.all(uniq.map(f=>loadImg('../assets/props/'+f)));
-  assets.props = {}; uniq.forEach((f,i)=>assets.props[f]=imgs[i]);
-  SPRITE.json = window.SPRITE_JSON;
+  assets.sprite = await loadImg('../assets/sprites/character_spritesheet.png');
+  assets.props = {};
+  await Promise.all(PROP_FILES.map(async f => assets.props[f] = await loadImg('../assets/props/'+f)));
+  assets.json = window.SPRITE_JSON;
 }
 
-// ---- game state ----
-const player = { x:120, y:groundY, vy:0, onGround:true, dir:1, moving:false, animT:0 };
-let cameraX=0, auto=false;
-const keys = {};
+// ---- endless world state ----
+const RUN_SPEED = 4.2;                 // world pixels per frame
+let distance=0, running=true, spawnX=0, props=[], animT=0;
+const player = { y:0, vy:0, onGround:true };
 
 function reset(){
-  player.x=120; player.vy=0; player.onGround=true; player.moving=false;
-  cameraX=0; auto=false; document.getElementById('auto').textContent='▶ Auto-walk';
+  distance=0; running=true; spawnX=0; props=[]; animT=0;
+  player.y=0; player.vy=0; player.onGround=true;
+  document.getElementById('pause').textContent='⏸ Pause';
+  // seed a few props ahead
+  spawnX = W*0.6;
+  while(spawnX < distance + W + 400) spawnProp();
+}
+function spawnProp(){
+  const f = PROP_FILES[(Math.random()*PROP_FILES.length)|0];
+  props.push({ f, x:spawnX });
+  spawnX += 260 + Math.random()*340;   // gap between props
 }
 
 // ---- drawing ----
@@ -92,56 +88,55 @@ function drawParallax(){
   for(let i=0;i<4;i++){
     const img=assets.layers[i]; if(!img) continue;
     const scale=H/img.height, w=img.width*scale;
-    let x=-((cameraX*PARALLAX[i].speed)%w); if(x>0)x-=w;
+    let x=-((distance*PARALLAX[i].speed)%w); if(x>0)x-=w;
     for(;x<W;x+=w) ctx.drawImage(img,x,0,w,H);
   }
 }
 function drawGround(){
   const img=assets.ground; if(!img) return;
   const scale=GROUND_H/img.height, tw=img.width*scale;
-  let x=-((cameraX)%tw); if(x>0)x-=tw;
+  let x=-((distance)%tw); if(x>0)x-=tw;
   for(;x<W;x+=tw) ctx.drawImage(img,x,groundY,tw,GROUND_H);
 }
 function drawProps(){
-  for(const p of PROPS){
+  for(const p of props){
     const img=assets.props[p.f]; if(!img) continue;
-    const h=img.height*p.s, w=img.width*p.s, sx=p.x-cameraX;
-    if(sx+w<0||sx-w>W) continue;
+    const h=(PROP_FRAC[p.f]||0.3)*H, w=img.width*(h/img.height);
+    const sx=p.x-distance;
+    if(sx+w<0||sx>W+w) continue;
     ctx.drawImage(img, sx-w/2, groundY-h+6, w, h);
   }
 }
 function drawPlayer(){
-  const sp=assets.sprite, J=SPRITE.json; if(!sp||!J) return;
-  const anim = player.moving ? J.animations.walk : (J.animations.wave || J.animations.walk);
-  const i = Math.floor(player.animT) % anim.count;
-  const r = anim.frames[i];
-  const drawH=176, drawW=J.frameWidth*(drawH/J.frameHeight);
-  const FOOT_PLANT=10;                       // sink feet slightly into the road
-  const sx=player.x-cameraX, topY=player.y-drawH+FOOT_PLANT;
-  ctx.save();
-  if(player.dir<0){ ctx.translate(sx,0); ctx.scale(-1,1); ctx.translate(-sx,0); }
-  ctx.drawImage(sp, r.x, r.y, r.w, r.h, sx-drawW/2, topY, drawW, drawH);
-  ctx.restore();
+  const sp=assets.sprite, J=assets.json; if(!sp||!J) return;
+  const anim = running ? J.animations.walk : (J.animations.wave||J.animations.walk);
+  const r = anim.frames[Math.floor(animT)%anim.count];
+  const drawH=H*0.30, drawW=J.frameWidth*(drawH/J.frameHeight);
+  const sx=W*0.26, foot=groundY - player.y + 10;   // fixed screen position
+  ctx.drawImage(sp, r.x, r.y, r.w, r.h, sx-drawW/2, foot-drawH, drawW, drawH);
 }
 
 // ---- update ----
+const keys={};
 function update(){
-  let mv=0;
-  if(keys['ArrowRight']||keys['d']||keys['_r']||auto) mv=1;
-  if(keys['ArrowLeft']||keys['a']||keys['_l']) mv=-1;
-  player.moving = mv!==0;
-  if(mv) player.dir=mv;
-  player.x = Math.max(60, Math.min(WORLD_W-60, player.x + mv*3.2));
-  if(auto && player.x>=WORLD_W-60){ auto=false; document.getElementById('auto').textContent='▶ Auto-walk'; }
-
-  if((keys[' ']||keys['ArrowUp']||keys['_j']) && player.onGround){ player.vy=-12; player.onGround=false; }
-  player.vy += 0.6; player.y += player.vy;
-  if(player.y>=groundY){ player.y=groundY; player.vy=0; player.onGround=true; }
-
-  player.animT += player.moving ? 0.18 : 0.10;
-  cameraX = Math.max(0, Math.min(WORLD_W-W, player.x - W*0.35));
+  if(running){
+    distance += RUN_SPEED;
+    animT += 0.16;
+    // spawn ahead, cull behind
+    while(spawnX < distance + W + 400) spawnProp();
+    props = props.filter(p => p.x - distance > -400);
+  } else {
+    animT += 0.10;   // wave while paused
+  }
+  // jump
+  if((keys['_j']||keys[' ']||keys['ArrowUp']) && player.onGround && running){
+    player.vy=14; player.onGround=false;
+  }
+  if(!player.onGround){
+    player.y += player.vy; player.vy -= 0.7;
+    if(player.y<=0){ player.y=0; player.vy=0; player.onGround=true; }
+  }
 }
-
 function loop(){
   update();
   ctx.clearRect(0,0,W,H);
@@ -150,15 +145,17 @@ function loop(){
 }
 
 // ---- input ----
-addEventListener('keydown',e=>{ keys[e.key]=true; if([' ','ArrowUp','ArrowDown'].includes(e.key))e.preventDefault(); });
+addEventListener('keydown',e=>{ keys[e.key]=true; if([' ','ArrowUp'].includes(e.key))e.preventDefault(); });
 addEventListener('keyup',  e=>{ keys[e.key]=false; });
-const press=(id,k)=>{ const el=document.getElementById(id);
+const hold=(id,k)=>{ const el=document.getElementById(id);
   const on=e=>{e.preventDefault();keys[k]=true;}, off=e=>{e.preventDefault();keys[k]=false;};
   el.addEventListener('mousedown',on); el.addEventListener('mouseup',off); el.addEventListener('mouseleave',off);
   el.addEventListener('touchstart',on,{passive:false}); el.addEventListener('touchend',off); };
-press('left','_l'); press('right','_r'); press('jump','_j');
-document.getElementById('auto').onclick=e=>{ auto=!auto; e.target.textContent=auto?'⏸ Stop':'▶ Auto-walk'; };
+hold('jump','_j');
+document.getElementById('pause').onclick=e=>{ running=!running; e.target.textContent=running?'⏸ Pause':'▶ Play'; };
 document.getElementById('reset').onclick=()=>reset();
+// tap anywhere on canvas to jump
+cv.addEventListener('pointerdown',()=>{ if(player.onGround&&running){ player.vy=14; player.onGround=false; } });
 
 loadAll().then(()=>{ reset(); requestAnimationFrame(loop); });
 </script>

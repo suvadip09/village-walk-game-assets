@@ -16,7 +16,7 @@ village scene using the sprite sheet, with the props placed in the world.
 ## 🎮 The demos
 | File | What it shows |
 |---|---|
-| `demo/index.html` | **The playable game** — character walks the parallax scene using the sprite sheet, props placed in the world. Single file. |
+| `demo/index.html` | **The playable game** — fullscreen endless side-scroller: the character runs through the parallax village using the sprite sheet, with props continuously placed in the world. Jump with Space/tap. Single file. |
 | `demo/parallax.html` | The 4 background layers scrolling at different speeds. |
 | `demo/tile-test.html` | The ground texture tiled 3×3 with a toggle proving no seams. |
 
