@@ -74,7 +74,7 @@ python3 scripts/split_views.py assets/character/character_fullsheet.png assets/c
 python3 scripts/slice_sheet.py raw_uploads/props/props_raw.webp assets/props --names mango_tree hut rock signboard clay_pot bush haystack bullock_cart well mango
 python3 scripts/build_parallax.py
 python3 scripts/make_seamless.py raw_uploads/texture/ground_raw.webp assets/textures/ground.png --axis both
-python3 scripts/extract_frames.py raw_uploads/animation/walk.mp4 assets/sprites/walk_frames --count 8
+python3 scripts/extract_frames.py raw_uploads/animation/walk.mp4 assets/sprites/walk_frames --frames 5,12,19,26,33,40,47,54  # one clean walk cycle (avoids moonwalk)
 python3 scripts/extract_frames.py raw_uploads/animation/wave.mp4 assets/sprites/wave_frames --count 5
 python3 scripts/build_spritesheet.py assets/sprites/character_spritesheet.png assets/sprites/character_spritesheet.json --anim walk:assets/sprites/walk_frames --anim wave:assets/sprites/wave_frames
 python3 scripts/optimize.py

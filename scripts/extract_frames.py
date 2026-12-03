@@ -38,6 +38,9 @@ def main():
     ap.add_argument("--count", type=int, default=8)
     ap.add_argument("--start", type=float, default=0.0)
     ap.add_argument("--end", type=float, default=1.0)
+    ap.add_argument("--frames", default=None,
+                    help="explicit comma-separated frame indices (overrides "
+                         "--count/--start/--end); use to grab one clean cycle")
     ap.add_argument("--prefix", default="frame")
     args = ap.parse_args()
     os.makedirs(args.out_dir, exist_ok=True)
@@ -46,8 +49,11 @@ def main():
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
     if total <= 0:
         raise SystemExit(f"Could not read frames from {args.video}")
-    lo, hi = int(total * args.start), int(total * args.end) - 1
-    idxs = np.linspace(lo, max(lo, hi), args.count).astype(int)
+    if args.frames:
+        idxs = np.array([int(x) for x in args.frames.split(",")])
+    else:
+        lo, hi = int(total * args.start), int(total * args.end) - 1
+        idxs = np.linspace(lo, max(lo, hi), args.count).astype(int)
     print(f"[extract_frames] {args.video}: {total} frames, sampling {list(idxs)}")
 
     for i, fidx in enumerate(idxs):
