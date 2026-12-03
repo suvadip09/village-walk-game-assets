@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Seamless Texture — 3×3 Tile Test</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin:0; font-family:system-ui,sans-serif; background:#1d2733; color:#eef;
+         display:flex; flex-direction:column; align-items:center; gap:14px; padding:16px; }
+  h1 { font-size:18px; margin:4px 0; font-weight:600; }
+  #grid { width:min(90vw,540px); aspect-ratio:1/1;
+          background-image:url('../assets/textures/ground.png');
+          background-repeat:repeat; background-size:33.3333% 33.3333%;
+          border-radius:12px; box-shadow:0 8px 30px rgba(0,0,0,.4);
+          position:relative; overflow:hidden; }
+  #grid.lines::after{ content:""; position:absolute; inset:0; pointer-events:none;
+     background:
+       repeating-linear-gradient(to right, transparent 0 33.333%, rgba(255,60,60,.9) 33.333% calc(33.333% + 2px)),
+       repeating-linear-gradient(to bottom, transparent 0 33.333%, rgba(255,60,60,.9) 33.333% calc(33.333% + 2px)); }
+  button { background:#2d6cdf; color:#fff; border:0; padding:8px 14px; border-radius:8px;
+           font-size:14px; cursor:pointer; }
+  .legend { font-size:12px; opacity:.85; max-width:560px; text-align:center; }
+</style>
+</head>
+<body>
+  <h1>🟫 Seamless Ground Texture — repeated 3×3</h1>
+  <div id="grid"></div>
+  <button id="toggle">Show tile edges</button>
+  <div class="legend">The whole area is one seamless tile repeated 9 times. Toggle
+    the red lines to see exactly where the tile edges are — the texture flows
+    across them with no visible seam. Made tileable by
+    <code>scripts/make_seamless.py</code> (offset + edge cross-fade on both axes).</div>
+<script>
+  const g = document.getElementById('grid'), b = document.getElementById('toggle');
+  b.onclick = () => { g.classList.toggle('lines');
+    b.textContent = g.classList.contains('lines') ? 'Hide tile edges' : 'Show tile edges'; };
+</script>
+</body>
+</html>

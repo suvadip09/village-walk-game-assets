@@ -1,0 +1,29 @@
+{
+  "height": 600,
+  "layers": [
+    {
+      "name": "sky",
+      "file": "sky.png",
+      "width": 1408,
+      "speed": 0.15
+    },
+    {
+      "name": "far",
+      "file": "far.png",
+      "width": 1408,
+      "speed": 0.35
+    },
+    {
+      "name": "mid",
+      "file": "mid.png",
+      "width": 1408,
+      "speed": 0.6
+    },
+    {
+      "name": "near",
+      "file": "near.png",
+      "width": 1408,
+      "speed": 1.0
+    }
+  ]
+}
