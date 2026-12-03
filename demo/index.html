@@ -130,13 +130,13 @@ function update(){
   if(keys['ArrowLeft']||keys['a']||keys['_l']) mv=-1;
   player.moving = mv!==0;
   if(mv) player.dir=mv;
-  player.x = Math.max(80, Math.min(WORLD_W-80, player.x + mv*4));
+  player.x = Math.max(80, Math.min(WORLD_W-80, player.x + mv*2.6));
   if(auto && player.x>=WORLD_W-80){ auto=false; document.getElementById('auto').textContent='▶ Auto-walk'; }
 
   if((keys['_j']||keys[' ']||keys['ArrowUp']) && player.onGround){ player.vy=14; player.onGround=false; }
   if(!player.onGround){ player.y+=player.vy; player.vy-=0.7; if(player.y<=0){player.y=0;player.vy=0;player.onGround=true;} }
 
-  player.animT += player.moving ? 0.16 : 0;   // freeze animation when standing
+  player.animT += player.moving ? 0.105 : 0;  // freeze animation when standing
   cameraX = Math.max(0, Math.min(WORLD_W-W, player.x - W*0.30));
 }
 function loop(){
