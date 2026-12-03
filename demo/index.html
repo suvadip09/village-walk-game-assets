@@ -108,8 +108,13 @@ function drawProps(){
 }
 function drawPlayer(){
   const sp=assets.sprite, J=assets.json; if(!sp||!J) return;
-  const anim = player.moving ? J.animations.walk : (J.animations.wave||J.animations.walk);
-  const r = anim.frames[Math.floor(player.animT)%anim.count];
+  let r;
+  if(player.moving){
+    const a=J.animations.walk; r=a.frames[Math.floor(player.animT)%a.count];
+  } else {
+    // idle: hold a single still standing pose (no hand/mouth movement)
+    const wv=J.animations.wave||J.animations.walk; r=wv.frames[wv.count-1];
+  }
   const drawH=H*0.30, drawW=J.frameWidth*(drawH/J.frameHeight);
   const sx=player.x-cameraX, foot=groundY - player.y + 10;
   ctx.save();
@@ -131,7 +136,7 @@ function update(){
   if((keys['_j']||keys[' ']||keys['ArrowUp']) && player.onGround){ player.vy=14; player.onGround=false; }
   if(!player.onGround){ player.y+=player.vy; player.vy-=0.7; if(player.y<=0){player.y=0;player.vy=0;player.onGround=true;} }
 
-  player.animT += player.moving ? 0.16 : 0.10;
+  player.animT += player.moving ? 0.16 : 0;   // freeze animation when standing
   cameraX = Math.max(0, Math.min(WORLD_W-W, player.x - W*0.30));
 }
 function loop(){
