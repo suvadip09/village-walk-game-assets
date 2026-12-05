@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+<title>Village Walk — Side-Scroller Demo</title>
+<style>
+  :root { color-scheme: light; }
+  html,body { margin:0; height:100%; overflow:hidden; background:#8ecbff;
+              font-family:system-ui,sans-serif; }
+  #c { position:fixed; inset:0; width:100vw; height:100vh; display:block; touch-action:none; }
+  #ctl { position:fixed; left:50%; bottom:18px; transform:translateX(-50%);
+         display:flex; gap:10px; z-index:5; }
+  #ctl button { background:rgba(45,108,223,.92); color:#fff; border:0; font-weight:700;
+         padding:12px 18px; border-radius:12px; font-size:16px; cursor:pointer;
+         box-shadow:0 4px 14px rgba(0,0,0,.3); }
+  #ctl button:active { transform:translateY(1px); }
+  #jump { background:rgba(255,160,0,.95); color:#3a2a00; }
+</style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div id="ctl">
+    <button id="auto">▶ Auto-walk</button>
+    <button id="left">◀</button>
+    <button id="jump">⤴ Jump</button>
+    <button id="right">▶</button>
+    <button id="reset">↻ Restart</button>
+  </div>
+
+<!-- sprite frame map, emitted by build_spritesheet.py (sets window.SPRITE_JSON) -->
+<script src="../assets/sprites/character_spritesheet.js"></script>
+<script>
+const PARALLAX = [
+  { file:'sky.png',  speed:0.15 },
+  { file:'far.png',  speed:0.35 },
+  { file:'mid.png',  speed:0.60 },
+  { file:'near.png', speed:1.00 },
+];
+// props placed in the world: file, world-x, draw-height as a fraction of screen H
+const PROPS = [
+  { f:'mango_tree.png',   x:460,  h:0.42 },
+  { f:'hut.png',          x:820,  h:0.40 },
+  { f:'bush.png',         x:1120, h:0.26 },
+  { f:'haystack.png',     x:1420, h:0.30 },
+  { f:'signboard.png',    x:1780, h:0.30 },
+  { f:'rock.png',         x:2100, h:0.22 },
+  { f:'bullock_cart.png', x:2420, h:0.30 },
+  { f:'mango_tree.png',   x:2780, h:0.46 },
+  { f:'clay_pot.png',     x:3080, h:0.20 },
+  { f:'well.png',         x:3500, h:0.42 },
+];
+const WORLD_W = 3800;
+
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let W=0, H=0, groundY=0, GROUND_H=0;
+function resize(){
+  W = cv.width = Math.floor(window.innerWidth);
+  H = cv.height = Math.floor(window.innerHeight);
+  GROUND_H = Math.round(H*0.16);
+  groundY = H - GROUND_H;
+}
+window.addEventListener('resize', resize); resize();
+
+const assets = {};
+function loadImg(src){ return new Promise(r=>{ const i=new Image(); i.onload=()=>r(i); i.onerror=()=>r(null); i.src=src; }); }
+async function loadAll(){
+  assets.layers = await Promise.all(PARALLAX.map(L=>loadImg('../assets/parallax/'+L.file)));
+  assets.ground = await loadImg('../assets/textures/ground.png');
+  assets.sprite = await loadImg('../assets/sprites/character_spritesheet.png');
+  assets.props = {};
+  const uniq=[...new Set(PROPS.map(p=>p.f))];
+  await Promise.all(uniq.map(async f=> assets.props[f]=await loadImg('../assets/props/'+f)));
+  assets.json = window.SPRITE_JSON;
+}
+
+// ---- state ----
+const player = { x:160, y:0, vy:0, onGround:true, dir:1, moving:false, animT:0 };
+let cameraX=0, auto=false;
+const keys={};
+function reset(){
+  player.x=160; player.y=0; player.vy=0; player.onGround=true; player.moving=false;
+  cameraX=0; auto=false; document.getElementById('auto').textContent='▶ Auto-walk';
+}
+
+// ---- drawing ----
+function drawParallax(){
+  for(let i=0;i<4;i++){
+    const img=assets.layers[i]; if(!img) continue;
+    const scale=H/img.height, w=img.width*scale;
+    let x=-((cameraX*PARALLAX[i].speed)%w); if(x>0)x-=w;
+    for(;x<W;x+=w) ctx.drawImage(img,x,0,w,H);
+  }
+}
+function drawGround(){
+  const img=assets.ground; if(!img) return;
+  const scale=GROUND_H/img.height, tw=img.width*scale;
+  let x=-((cameraX)%tw); if(x>0)x-=tw;
+  for(;x<W;x+=tw) ctx.drawImage(img,x,groundY,tw,GROUND_H);
+}
+function drawProps(){
+  for(const p of PROPS){
+    const img=assets.props[p.f]; if(!img) continue;
+    const h=p.h*H, w=img.width*(h/img.height), sx=p.x-cameraX;
+    if(sx+w<0||sx-w>W) continue;
+    ctx.drawImage(img, sx-w/2, groundY-h+6, w, h);
+  }
+}
+function drawPlayer(){
+  const sp=assets.sprite, J=assets.json; if(!sp||!J) return;
+  let r;
+  if(player.moving){
+    const a=J.animations.walk; r=a.frames[Math.floor(player.animT)%a.count];
+  } else {
+    // idle: hold a single still standing pose (no hand/mouth movement)
+    const wv=J.animations.wave||J.animations.walk; r=wv.frames[wv.count-1];
+  }
+  const drawH=H*0.30, drawW=J.frameWidth*(drawH/J.frameHeight);
+  const sx=player.x-cameraX, foot=groundY - player.y + 10;
+  ctx.save();
+  if(player.dir<0){ ctx.translate(sx,0); ctx.scale(-1,1); ctx.translate(-sx,0); }
+  ctx.drawImage(sp, r.x, r.y, r.w, r.h, sx-drawW/2, foot-drawH, drawW, drawH);
+  ctx.restore();
+}
+
+// ---- update ----
+function update(){
+  let mv=0;
+  if(keys['ArrowRight']||keys['d']||keys['_r']||auto) mv=1;
+  if(keys['ArrowLeft']||keys['a']||keys['_l']) mv=-1;
+  player.moving = mv!==0;
+  if(mv) player.dir=mv;
+  player.x = Math.max(80, Math.min(WORLD_W-80, player.x + mv*2.6));
+  if(auto && player.x>=WORLD_W-80){ auto=false; document.getElementById('auto').textContent='▶ Auto-walk'; }
+
+  if((keys['_j']||keys[' ']||keys['ArrowUp']) && player.onGround){ player.vy=14; player.onGround=false; }
+  if(!player.onGround){ player.y+=player.vy; player.vy-=0.7; if(player.y<=0){player.y=0;player.vy=0;player.onGround=true;} }
+
+  player.animT += player.moving ? 0.105 : 0;  // freeze animation when standing
+  cameraX = Math.max(0, Math.min(WORLD_W-W, player.x - W*0.30));
+}
+function loop(){
+  update();
+  ctx.clearRect(0,0,W,H);
+  drawParallax(); drawProps(); drawGround(); drawPlayer();
+  requestAnimationFrame(loop);
+}
+
+// ---- input ----
+addEventListener('keydown',e=>{ keys[e.key]=true; if([' ','ArrowUp'].includes(e.key))e.preventDefault(); });
+addEventListener('keyup',  e=>{ keys[e.key]=false; });
+const hold=(id,k)=>{ const el=document.getElementById(id);
+  const on=e=>{e.preventDefault();keys[k]=true;}, off=e=>{e.preventDefault();keys[k]=false;};
+  el.addEventListener('mousedown',on); el.addEventListener('mouseup',off); el.addEventListener('mouseleave',off);
+  el.addEventListener('touchstart',on,{passive:false}); el.addEventListener('touchend',off); };
+hold('left','_l'); hold('right','_r'); hold('jump','_j');
+document.getElementById('auto').onclick=e=>{ auto=!auto; e.target.textContent=auto?'⏸ Stop':'▶ Auto-walk'; };
+document.getElementById('reset').onclick=()=>reset();
+
+loadAll().then(()=>{ reset(); requestAnimationFrame(loop); });
+</script>
+</body>
+</html>
