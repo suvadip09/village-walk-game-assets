@@ -18,6 +18,9 @@
   .btn { background:#2fb344; color:#fff; border:0; font-weight:800; font-size:22px;
      padding:14px 30px; border-radius:16px; cursor:pointer; box-shadow:0 5px 0 #1f7e2f; }
   .btn:active { transform:translateY(3px); box-shadow:0 2px 0 #1f7e2f; }
+  /* start screen: put the start button near the bottom so the scene shows above it */
+  #startov { place-items:end center; }
+  #startov .card { margin-bottom:6vh; }
   #sound { position:fixed; top:14px; right:14px; z-index:9; background:rgba(255,255,255,.9);
      border:0; border-radius:50%; width:48px; height:48px; font-size:22px; cursor:pointer;
      box-shadow:0 3px 10px rgba(0,0,0,.25); }
@@ -65,6 +68,7 @@ async function loadAll(){
   A.layers=await Promise.all(PARALLAX.map(f=>loadImg('../assets/parallax/'+f)));
   A.ground=await loadImg('../assets/textures/lane.png');
   A.sprite=await loadImg('../assets/sprites/character_spritesheet.png');
+  A.front=await loadImg('../assets/character/character_front.png');  // face-to-camera pose for intro
   A.tree=await loadImg('../assets/props/mango_tree.png');
   A.pot=await loadImg('../assets/props/clay_pot.png');
   A.mango=await loadImg('../assets/props/mango.png');
@@ -157,8 +161,16 @@ function drawMango(m){ const img=A.mango; if(!img)return;
   const h=mangoH(),w=img.width*(h/img.height);
   ctx.drawImage(img,m.x-w/2,m.y-h/2,w,h);
 }
-function drawKid(){ const sp=A.sprite,J=A.json; if(!sp||!J)return;
+function drawKid(){ const J=A.json;
   const l=L();
+  // intro: child faces the camera so the face is visible while greeting
+  if(phase==='intro' && A.front){
+    const fr=A.front, dh=l.kidH, dw=fr.width*(dh/fr.height);
+    const foot=groundY-kid.y+10;
+    ctx.drawImage(fr, kid.x-dw/2, foot-dh, dw, dh);
+    return;
+  }
+  const sp=A.sprite; if(!sp||!J)return;
   let r;
   if(kid.mode==='walk'){ const a=J.animations.walk; r=a.frames[Math.floor(kid.animT)%a.count]; }
   else if(kid.mode==='talk'){ const a=J.animations.wave; r=a.frames[Math.floor(kid.animT)%a.count]; }
@@ -212,7 +224,7 @@ function update(dt){
 
   if(phase==='intro'){
     if(pt>2600 && bubble!=='चलो मेरे साथ!'){ say('चलो मेरे साथ!'); }
-    if(pt>4600){ phase='walk'; pt=0; kid.mode='walk'; jumped=false; }
+    if(pt>4600){ phase='walk'; pt=0; kid.mode='walk'; jumped=false; kid.animT=4; } // start on left-leg step
   }
   else if(phase==='walk'){
     const l=L(); kid.x+=2.4;
