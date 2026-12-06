@@ -34,6 +34,25 @@
   .trow .num { font-weight:800; color:#c15a00; min-width:28px; }
   .tsum { border-top:3px dashed #ffb300; margin-top:12px; padding-top:12px;
      font-size:26px; font-weight:800; color:#c15a00; display:flex; justify-content:space-between; }
+  /* quiz screen */
+  #quizov .card { max-width:92%; width:440px; }
+  #quizq { font-size:21px; font-weight:800; color:#c15a00; margin:.2em 0 .5em; }
+  #quizviz { margin-bottom:6px; }
+  #quizviz .trow { font-size:18px; margin:5px 0; }
+  #quizopts { display:flex; flex-wrap:wrap; justify-content:center; gap:12px; margin:14px 0 10px; }
+  .optbtn { background:#fff; border:4px solid #ffb300; color:#c15a00; font-weight:800;
+     font-size:30px; min-width:74px; padding:12px 6px; border-radius:16px; cursor:pointer;
+     box-shadow:0 4px 0 #e59400; }
+  .optbtn:active { transform:translateY(3px); box-shadow:0 1px 0 #e59400; }
+  .optbtn.ok { background:#2fb344; color:#fff; border-color:#1f7e2f; box-shadow:0 4px 0 #1f7e2f; }
+  .optbtn.bad { background:#ff6b6b; color:#fff; border-color:#c0392b; box-shadow:0 4px 0 #c0392b; }
+  .optbtn:disabled { cursor:default; }
+  #micbtn { background:#2d8cff; box-shadow:0 5px 0 #1b63bd; margin-top:4px; font-size:19px; }
+  #micbtn.listening { background:#e24bd0; box-shadow:0 5px 0 #a3249a; }
+  #micbtn:disabled { opacity:.5; cursor:default; }
+  #michint { font-size:13px; color:#8a6d4a; margin:8px 0 0; }
+  #quizhearts { font-size:24px; letter-spacing:4px; margin:12px 0 4px; }
+  #quizmsg { min-height:1.4em; font-size:18px; font-weight:700; color:#5a4321; margin-top:6px; }
 </style>
 </head>
 <body>
@@ -55,6 +74,19 @@
       <div id="tallyrows"></div>
       <div class="tsum"><span>कुल आम 🥭</span><span id="tallytotal">0</span></div>
       <button class="btn" id="againbtn" style="margin-top:16px">↺ फिर से खेलें</button>
+    </div>
+  </div>
+
+  <div id="quizov" class="ov" style="display:none">
+    <div class="card">
+      <h1>🤔 बताओ तो?</h1>
+      <p id="quizq">आज हमने कुल कितने आम गिने?</p>
+      <div id="quizviz"></div>
+      <div id="quizopts"></div>
+      <button class="btn" id="micbtn">🎤 बोलकर बताओ</button>
+      <p id="michint"></p>
+      <div id="quizhearts">❤️❤️❤️</div>
+      <div id="quizmsg"></div>
     </div>
   </div>
 
@@ -107,12 +139,17 @@ function speak(text){
 }
 // ---------- recorded voice clips (warm human voice; replaces robotic TTS) ----------
 const CLIP={}; let curClip=null;
-const CLIP_KEYS=['n1','n2','n3','n4','n5','n6','n7','n8','n9','n10','p1','p2','p3','p4','p5','p6'];
-function loadClips(){ CLIP_KEYS.forEach(k=>{ try{ const a=new Audio('../assets/audio/'+k+'.mp3'); a.preload='auto'; CLIP[k]=a; }catch(e){} }); }
+const CLIP_KEYS=['n1','n2','n3','n4','n5','n6','n7','n8','n9','n10','p1','p2','p3','p4','p5','p6','q1','q2','q3'];
+const CLIP_TEXT={ p1:'बच्चों, आज हम गिनती सीखेंगे', p2:'चलो मेरे साथ', p3:'आम को टोकरी में डालो',
+  p4:'शाबाश', p5:'आज हमने कुल', p6:'आम गिने',
+  q1:'बताओ, आज हमने कुल कितने आम गिने?', q2:'बहुत बढ़िया!', q3:'अरे, ग़लत! फिर से कोशिश करो' };
+function loadClips(){ CLIP_KEYS.forEach(k=>{ try{ const a=new Audio('../assets/audio/'+k+'.mp3'); a.preload='auto';
+  a.onerror=()=>{ if(CLIP[k]===a) CLIP[k]=null; };   // file not there yet -> use TTS fallback
+  CLIP[k]=a; }catch(e){} }); }
 function stopClip(){ if(curClip){ try{curClip.pause();curClip.currentTime=0;}catch(e){} curClip=null; } }
 function voice(k,cb){ if(!soundOn){ cb&&cb(); return; }
   const a=CLIP[k];
-  if(!a){ if(k&&k[0]==='n') speak(HIN[+k.slice(1)]||''); cb&&cb(); return; }  // TTS fallback for a missing number
+  if(!a){ const ft=(k&&k[0]==='n')?(HIN[+k.slice(1)]||''):(CLIP_TEXT[k]||''); if(ft) speak(ft); cb&&cb(); return; }  // TTS fallback
   try{ stopClip(); a.currentTime=0; curClip=a;
     a.onended=()=>{ if(curClip===a)curClip=null; cb&&cb(); };
     const p=a.play(); if(p&&p.catch)p.catch(()=>{if(curClip===a)curClip=null; cb&&cb();});
@@ -338,7 +375,7 @@ function finishTree(){ trees[ti].got=count; phase='celebrate'; pt=0; kid.mode='t
   say('शाबाश!','p4'); chime(); spawnConfetti(45); }
 function nextTreeOrTally(){
   if(ti<N-1){ ti++; count=0; phase='move'; pt=0; kid.mode='walk'; camTarget=ti; bubble=''; }
-  else { phase='tally'; showTally(); }
+  else { phase='quiz'; showQuiz(); }
 }
 function spawnConfetti(n){ const cols=['#ff5252','#ffd21e','#2fb344','#2d8cff','#ff8f2e','#e24bd0'];
   for(let i=0;i<n;i++) confetti.push({x:Math.random()*W,y:-20-Math.random()*H*0.4,
@@ -354,7 +391,7 @@ function collect(m){ if(m.state!=='tree'||m.tree!==ti)return;
 // ---------- render loop ----------
 let last=0;
 function loop(ts){ const dt=Math.min(50,ts-last); last=ts;
-  if(!paused && phase!=='ready' && phase!=='tally') update(dt);
+  if(!paused && phase!=='ready' && phase!=='tally' && phase!=='quiz') update(dt);
   ctx.clearRect(0,0,W,H);
   drawParallax();
   drawGround();
@@ -399,6 +436,98 @@ function unlockAudio(){ const c=ac(); if(c&&c.state==='suspended')c.resume();
 document.getElementById('startbtn').onclick=()=>{ unlockAudio();
   document.getElementById('startov').style.display='none'; startGame(); };
 document.getElementById('againbtn').onclick=()=>{ document.getElementById('tallyov').style.display='none'; startGame(); };
+// ---------- end-of-game quiz: "how many mangoes in total?" ----------
+let quizTries=0, quizDone=false; const quizMax=3;
+// spoken-number parser: Devanagari/ASCII digits + Hindi words + English words
+const W2N={}; HIN.forEach((w,i)=>{ if(w) W2N[w]=i; });
+Object.assign(W2N,{'पांच':5,'छः':6,'छे':6});
+['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve',
+ 'thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen','twenty'].forEach((w,i)=>W2N[w]=i);
+function parseNum(t){ if(t==null) return null; t=(''+t).toLowerCase().trim();
+  let m=t.match(/\d+/); if(m) return parseInt(m[0],10);                       // 7
+  const dev='०१२३४५६७८९'; let ds=''; for(const ch of t){ const k=dev.indexOf(ch); if(k>=0) ds+=k; }
+  if(ds) return parseInt(ds,10);                                             // ७
+  const tm=t.match(/twenty[\s-]?(one|two|three|four|five|six|seven|eight|nine)/);
+  if(tm) return 21+['one','two','three','four','five','six','seven','eight','nine'].indexOf(tm[1]);
+  for(const tk of t.split(/[\s,।.?!-]+/)){ if(W2N[tk]!=null) return W2N[tk]; } // सात / seven
+  return null;
+}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;   // Chrome/Edge + secure context
+const micAvail=!!SR; let recog=null;
+function setHearts(){ let s=''; for(let i=0;i<quizMax;i++) s+= i<(quizMax-quizTries)?'❤️':'🤍';
+  document.getElementById('quizhearts').textContent=s; }
+function qmsg(t){ document.getElementById('quizmsg').textContent=t||''; }
+function micUI(on){ const b=document.getElementById('micbtn'); if(!b)return;
+  b.classList.toggle('listening',on); b.textContent=on?'🎤 सुन रहा हूँ…':'🎤 बोलकर बताओ';
+  b.disabled = on || quizDone; }
+function startRecog(){ if(!micAvail||quizDone) return;
+  try{ recog=new SR(); recog.lang='hi-IN'; recog.interimResults=false; recog.maxAlternatives=5;
+    recog.onresult=ev=>{ let num=null;
+      outer: for(const res of ev.results){ for(let i=0;i<res.length;i++){
+        const n=parseNum(res[i].transcript); if(n!=null){ num=n; break outer; } } }
+      micUI(false);
+      if(num!=null) quizAnswer(num,true); else qmsg('ठीक से सुन नहीं पाया — फिर बोलो या नंबर दबाओ');
+    };
+    recog.onerror=e=>{ micUI(false);
+      qmsg(e.error==='not-allowed'||e.error==='service-not-allowed'
+        ? 'माइक बंद है — नीचे नंबर दबाओ 👇' : 'फिर बोलो या नंबर दबाओ'); };
+    recog.onend=()=>micUI(false);
+    recog.start(); micUI(true); qmsg('सुन रहा हूँ… नंबर बोलो');
+  }catch(e){ micUI(false); qmsg('नीचे नंबर दबाओ 👇'); }
+}
+function quizOptions(ans){ const set=new Set([ans]);
+  const cand=[ans-1,ans+1,ans-2,ans+2,ans+3,ans-3,ans+4].filter(x=>x>=1&&x<=25);
+  cand.sort(()=>Math.random()-0.5);
+  for(const c of cand){ if(set.size>=4) break; set.add(c); }
+  return [...set].sort(()=>Math.random()-0.5);
+}
+function markOption(num,cls){ document.querySelectorAll('#quizopts .optbtn').forEach(b=>{
+  if(+b.dataset.n===num) b.classList.add(cls); }); }
+function lockQuiz(){ quizDone=true;
+  document.querySelectorAll('#quizopts .optbtn').forEach(b=>b.disabled=true);
+  const mb=document.getElementById('micbtn'); if(mb) mb.disabled=true;
+  if(recog){ try{recog.stop();}catch(e){} } }
+function toTally(){ document.getElementById('quizov').style.display='none'; phase='tally'; showTally(); }
+function showQuiz(){
+  quizTries=0; quizDone=false;
+  // visualization: per-tree mango rows so the child can add them up (total stays hidden)
+  let viz='';
+  for(let i=0;i<N;i++){ const g=trees[i].got;
+    viz+='<div class="trow"><span>🌳 पेड़ '+(i+1)+'</span>'+
+      '<span class="mg">'+'🥭'.repeat(g)+'</span><span class="num">'+g+'</span></div>'; }
+  document.getElementById('quizviz').innerHTML=viz;
+  document.getElementById('quizopts').innerHTML=
+    quizOptions(total).map(n=>'<button class="optbtn" data-n="'+n+'">'+n+'</button>').join('');
+  const hint=document.getElementById('michint'), mb=document.getElementById('micbtn');
+  if(!micAvail){ mb.style.display='none';
+    hint.textContent='इस ब्राउज़र में आवाज़ नहीं — नंबर दबाओ (Chrome में आवाज़ चलती है)'; }
+  else { mb.style.display=''; mb.disabled=false;
+    hint.textContent = window.isSecureContext ? '' : '🎤 के लिए localhost पर खोलें — या बस नंबर दबाओ'; }
+  setHearts(); qmsg('');
+  document.getElementById('quizov').style.display='grid';
+  voice('q1');                                   // kid asks the question (clip q1, else TTS)
+}
+function quizAnswer(n,spoken){
+  if(quizDone) return;
+  if(n===total){ markOption(total,'ok'); lockQuiz(); qmsg('✅ सही! '+total+' आम 🥭');
+    voice('q2'); chime(); spawnConfetti(80);
+    setTimeout(toTally,1700); return;
+  }
+  quizTries++; markOption(n,'bad'); setHearts();
+  document.querySelectorAll('#quizopts .optbtn').forEach(b=>{ if(+b.dataset.n===n) b.disabled=true; });
+  if(quizTries>=quizMax){ lockQuiz(); markOption(total,'ok');
+    qmsg('सही जवाब है: '+total+' 🥭 ('+(HIN[total]||total)+')');
+    if(total<=10) voice('n'+total);
+    setTimeout(toTally,2800);
+  } else {
+    qmsg((spoken?('तुमने कहा '+n+' — '):'')+'अरे, ग़लत! फिर कोशिश करो 🙂');
+    voice('q3');
+  }
+}
+document.getElementById('quizopts').addEventListener('click',e=>{
+  const b=e.target.closest('.optbtn'); if(!b||b.disabled)return; unlockAudio(); quizAnswer(+b.dataset.n,false); });
+document.getElementById('micbtn').onclick=()=>{ unlockAudio(); startRecog(); };
+
 function showTally(){
   let rows='';
   for(let i=0;i<N;i++){ const g=trees[i].got;

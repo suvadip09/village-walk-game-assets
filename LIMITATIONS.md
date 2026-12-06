@@ -21,3 +21,10 @@
    voice, so pronunciation quality varies by device/OS, and a device with no
    Hindi voice falls back to a default one. The on-screen Devanagari digits and
    counting still work regardless.
+7. **Voice *input* for the quiz needs a secure context + Chrome** — the end-of-game
+   quiz listens with the browser's `SpeechRecognition`, which only runs in
+   Chromium browsers (Chrome/Edge) and only over `http://localhost` or https — a
+   double-clicked `file://` blocks the microphone, and recognition of a single
+   spoken digit can still be misheard. Claude can't change these browser rules, so
+   the quiz always offers **tap-the-number** buttons as a universal fallback, and
+   gives **3 tries** before revealing the answer.

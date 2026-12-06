@@ -19,7 +19,7 @@ mangoes from the tree into a woven basket while the child counts them aloud in H
 ## 🎮 The demos
 | File | What it shows |
 |---|---|
-| `demo/index.html` | **The playable game** — fullscreen Hindi counting game: the child greets you, walks the lane and jumps, then you drag/tap the 5 mangoes from the tree into the basket and the child counts each one aloud in Hindi (एक, दो, तीन, चार, पाँच) with a big Devanagari digit, finishing with confetti and *फिर से खेलें* (play again). Single file, works from `file://`. |
+| `demo/index.html` | **The playable game** — fullscreen Hindi counting game: the child greets you, walks a scrolling village lane and jumps, stopping at **3 mango trees** (each with a random **2–7** mangoes). At each tree you drag/tap the mangoes into the basket and the child counts them aloud in Hindi with a big Devanagari digit. A tally screen sums every tree, then an **end quiz** asks *"आज हमने कुल कितने आम गिने?"* — the child answers **by voice** (🎤 Web Speech, hi-IN) **or by tapping a number** (3 tries, then the answer is revealed), finishing with confetti and *फिर से खेलें*. Pause/resume + sound toggle. Single file, works from `file://` (voice input needs `localhost`). |
 | `demo/sidescroller.html` | The earlier walk-across side-scroller build (kept for reference). |
 | `demo/parallax.html` | The 4 background layers scrolling at different speeds. |
 | `demo/tile-test.html` | The ground texture tiled 3×3 with a toggle proving no seams. |
@@ -43,7 +43,7 @@ processing = script runtime).
 | 4b | **Grassy lane** | ChatGPT — side-view grass+dirt path on magenta | `chroma_key.py` → `make_seamless.py --axis x` | `assets/textures/lane.png` (the walking ground) | gen ~3 min · proc ~15 s |
 | 5 | **Animated character** | Kling — walk + wave (image→video, 9:16) | `extract_frames.py` (OpenCV + rembg) → `build_spritesheet.py` | `assets/sprites/character_spritesheet.png` + `.json` | gen ~30–90 min (queue) · proc ~1 min |
 | 6 | **Optimise** | — | `optimize.py` (resize caps + pngquant) | whole `assets/` pack | proc ~20 s |
-| 7 | **Playable demo** | — | hand-written `demo/index.html` (Canvas 2D + Web Speech API Hindi TTS) | the Hindi counting game | — |
+| 7 | **Playable demo** | — | hand-written `demo/index.html` (Canvas 2D + Web Speech API: Hindi TTS + voice-answer `SpeechRecognition`) | the Hindi counting game + end quiz | — |
 
 ### Why key choices were made
 - **rembg (AI segmentation), not white-colour keying** for the character —

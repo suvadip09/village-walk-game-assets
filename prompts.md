@@ -249,12 +249,33 @@ ground shadow, no other objects.
 collected mangoes to the basket's opening.
 Scripts: `scripts/chroma_key.py`. Output: `assets/props/basket.png`
 
+### End-of-game quiz (voice answer + tap fallback)
+After the 3 trees, the child is asked **"आज हमने कुल कितने आम गिने?"** and answers:
+- 🎤 **by voice** — the browser's **Web Speech `SpeechRecognition`** (`lang='hi-IN'`)
+  hears the spoken number; Claude's `parseNum()` maps Hindi words (सात), English
+  words (seven), and Devanagari/ASCII digits (७ / 7) to a value.
+- 🔢 **by tap** — four number buttons (the correct total + nearby distractors),
+  always available (works even without a mic).
+
+**3 attempts**: correct → **बहुत बढ़िया!**; wrong → **अरे, ग़लत! फिर से कोशिश करो**
+(a heart is lost); after the 3rd miss the correct answer is revealed on screen,
+then the tally. The per-tree mango rows are shown as an addition hint.
+
+> **Barrier (documented in LIMITATIONS):** the microphone needs a *secure context*,
+> so voice input only works over `http://localhost` / https (not a double-clicked
+> `file://`) and in Chrome/Edge. The tap buttons are the universal fallback.
+
 ### Sound
 - **Number voice (एक–दस) + phrases** — generated as one Hindi TTS file (TTSMaker,
   each item separated by a 1–2 s gap), then **auto-split with ffmpeg** on the
   silences into 16 clips (`assets/audio/n1..n10`, `p1..p6`), trimmed and volume-
   normalised. Played at the matching moment; robotic browser TTS is only a
   fallback for numbers above 10.
+- **Quiz voice** — 3 more clips (`q1` = the question, `q2` = "बहुत बढ़िया!",
+  `q3` = "अरे, ग़लत! फिर से कोशिश करो"), split from one gapped TTS file the same
+  way (the third line's natural pause after "ग़लत!" is kept inside `q3`). If any of
+  these files is ever missing the game falls back to browser TTS for that line and
+  auto-uses the file once present. **19 voice clips total** in `assets/audio/`.
 - **Music + effects** are generated **in code** (WebAudio): a soft looping
   pentatonic melody, a "plop" on drop, a win arpeggio. No files needed.
 
