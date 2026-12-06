@@ -90,10 +90,11 @@ async function loadAll(){
   A.pot=await loadImg('../assets/props/basket.png');                 // container: woven basket
   A.mango=await loadImg('../assets/props/mango.png');
   A.json=window.SPRITE_JSON;
+  loadClips();
 }
 
 // ---------- audio ----------
-let soundOn=true, voices=[], actx=null;
+let soundOn=true, voices=[], actx=null, musicTimer=null, musIdx=0;
 function loadVoices(){ try{voices=speechSynthesis.getVoices();}catch(e){} }
 if('speechSynthesis' in window){ loadVoices(); speechSynthesis.onvoiceschanged=loadVoices; }
 function speak(text){
@@ -104,19 +105,54 @@ function speak(text){
     speechSynthesis.speak(u);
   }catch(e){}
 }
+// ---------- recorded voice clips (warm human voice; replaces robotic TTS) ----------
+const CLIP={}; let curClip=null;
+const CLIP_KEYS=['n1','n2','n3','n4','n5','n6','n7','n8','n9','n10','p1','p2','p3','p4','p5','p6'];
+function loadClips(){ CLIP_KEYS.forEach(k=>{ try{ const a=new Audio('../assets/audio/'+k+'.mp3'); a.preload='auto'; CLIP[k]=a; }catch(e){} }); }
+function stopClip(){ if(curClip){ try{curClip.pause();curClip.currentTime=0;}catch(e){} curClip=null; } }
+function voice(k,cb){ if(!soundOn){ cb&&cb(); return; }
+  const a=CLIP[k];
+  if(!a){ if(k&&k[0]==='n') speak(HIN[+k.slice(1)]||''); cb&&cb(); return; }  // TTS fallback for a missing number
+  try{ stopClip(); a.currentTime=0; curClip=a;
+    a.onended=()=>{ if(curClip===a)curClip=null; cb&&cb(); };
+    const p=a.play(); if(p&&p.catch)p.catch(()=>{if(curClip===a)curClip=null; cb&&cb();});
+  }catch(e){ cb&&cb(); }
+}
+function voiceSeq(keys,i){ i=i||0; if(i>=keys.length)return; voice(keys[i],()=>voiceSeq(keys,i+1)); }
 function ac(){ if(!actx){try{actx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}} return actx; }
-function beep(freq,dur=.25,type='sine',vol=.3){
-  if(!soundOn)return; const c=ac(); if(!c)return;
-  try{const o=c.createOscillator(),g=c.createGain();
-    o.type=type;o.frequency.value=freq;
-    g.gain.setValueAtTime(.0001,c.currentTime);
-    g.gain.exponentialRampToValueAtTime(vol,c.currentTime+.01);
-    g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+dur);
-    o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+dur+.02);
+// one soft note with a gentle attack/decay
+function note(freq,dur=.3,type='triangle',vol=.3,when=0){
+  if(!soundOn||!freq)return; const c=ac(); if(!c)return;
+  try{ const t=c.currentTime+when, o=c.createOscillator(), g=c.createGain();
+    o.type=type; o.frequency.value=freq;
+    g.gain.setValueAtTime(.0001,t);
+    g.gain.exponentialRampToValueAtTime(vol,t+.03);
+    g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t+dur+.05);
   }catch(e){}
 }
-const pop=()=>beep(660,.2,'sine',.35);
-const chime=()=>[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.3,'triangle',.3),i*140));
+// soft "plop" when a mango drops in the basket
+function plop(){ if(!soundOn)return; const c=ac(); if(!c)return;
+  try{ const t=c.currentTime, o=c.createOscillator(), g=c.createGain(); o.type='sine';
+    o.frequency.setValueAtTime(520,t); o.frequency.exponentialRampToValueAtTime(170,t+.14);
+    g.gain.setValueAtTime(.3,t); g.gain.exponentialRampToValueAtTime(.0001,t+.18);
+    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t+.2);
+  }catch(e){}
+}
+// a cheerful marimba-ish note that steps UP with each count (reinforces counting)
+const COUNT_SCALE=[0,392,440,494,523,587,659,699,784,880,988,1047];
+function countSound(n){ const f=COUNT_SCALE[Math.min(n,COUNT_SCALE.length-1)]||1047;
+  note(f,.4,'triangle',.3); note(f*2,.25,'sine',.1,.02); }
+// happy little arpeggio for a win
+function chime(){ [523.25,659.25,783.99,1046.5].forEach((f,i)=>{ note(f,.45,'triangle',.26,i*0.12); note(f*2,.3,'sine',.08,i*0.12); }); }
+// gentle looping kids' melody (soft C-major pentatonic, low volume)
+const MUS=[392,440,523,440, 392,330,392,0, 440,523,587,523, 440,392,330,0];
+function musicStep(){ if(!soundOn||paused){ return; }
+  const f=MUS[musIdx%MUS.length];
+  if(f){ note(f,.5,'triangle',.07); if(musIdx%4===0) note(f/2,.85,'sine',.05); }
+  musIdx++;
+}
+function startMusic(){ if(musicTimer)clearInterval(musicTimer); musIdx=0; musicTimer=setInterval(musicStep,430); }
 
 // ---------- state ----------
 let phase='ready', pt=0, bubble='', popup=null, confetti=[], paused=false;
@@ -163,9 +199,10 @@ function startGame(){
   document.getElementById('pause').textContent='⏸';
   cam=-0.7; camTarget=-0.7;
   kid.y=0; kid.vy=0; kid.onGround=true; kid.mode='talk'; kid.animT=0;
-  say('बच्चों, आज हम गिनती सीखेंगे!');
+  startMusic();
+  say('बच्चों, आज हम गिनती सीखेंगे!','p1');
 }
-function say(t){ bubble=t; speak(t); }
+function say(t,clip){ bubble=t; if(clip) voice(clip); }   // play recorded clip if one exists
 
 // ---------- drawing ----------
 function drawParallax(){
@@ -273,7 +310,7 @@ function update(dt){
   if(kid.mode==='talk') kid.animT+=0.14;   // wave while talking; walk advances with scroll
 
   if(phase==='intro'){
-    if(pt>2400 && !introSaid){ say('चलो मेरे साथ!'); introSaid=true; }
+    if(pt>2400 && !introSaid){ say('चलो मेरे साथ!','p2'); introSaid=true; }
     if(pt>4200){ phase='walk'; pt=0; kid.mode='walk'; kid.animT=4; jumped=false; camTarget=0; }
   }
   else if(phase==='walk' || phase==='move'){
@@ -282,7 +319,7 @@ function update(dt){
     if(cam>=camTarget){ cam=camTarget; arriveAtTree(); }
   }
   else if(phase==='arrive'){
-    if(pt>2000){ phase='count'; pt=0; kid.mode='idle'; say('आम को टोकरी में डालो'); }
+    if(pt>2000){ phase='count'; pt=0; kid.mode='idle'; say('आम को टोकरी में डालो','p3'); }
   }
   else if(phase==='count'){
     if(pt>2600 && bubble==='आम को टोकरी में डालो') bubble='';
@@ -298,7 +335,7 @@ function update(dt){
 function arriveAtTree(){ phase='arrive'; pt=0; kid.mode='talk';
   say(ti===0?'चलो, इस पेड़ के आम गिनें!':'अब इस पेड़ के आम गिनें!'); }
 function finishTree(){ trees[ti].got=count; phase='celebrate'; pt=0; kid.mode='talk';
-  say('शाबाश!'); chime(); spawnConfetti(45); }
+  say('शाबाश!','p4'); chime(); spawnConfetti(45); }
 function nextTreeOrTally(){
   if(ti<N-1){ ti++; count=0; phase='move'; pt=0; kid.mode='walk'; camTarget=ti; bubble=''; }
   else { phase='tally'; showTally(); }
@@ -311,7 +348,7 @@ function spawnConfetti(n){ const cols=['#ff5252','#ffd21e','#2fb344','#2d8cff','
 function collect(m){ if(m.state!=='tree'||m.tree!==ti)return;
   m.state='basket'; m.stackIdx=count; count++; total++;
   popup={d:String(count), w:HIN[count]||String(count), t:0};
-  speak(HIN[count]||String(count)); pop(); bubble='';
+  plop(); voice('n'+count); bubble='';     // recorded number voice + soft plop
 }
 
 // ---------- render loop ----------
@@ -370,13 +407,15 @@ function showTally(){
       '<span class="num">'+g+'</span></div>'; }
   document.getElementById('tallyrows').innerHTML=rows;
   document.getElementById('tallytotal').textContent=total;
-  say('आज हमने कुल '+(HIN[total]||total)+' आम गिने! शाबाश!');
+  // "आज हमने कुल <total> आम गिने" + "शाबाश", using recorded clips
+  voiceSeq(['p5'].concat(total<=10?['n'+total]:[]).concat(['p6','p4']));
   chime(); spawnConfetti(120);
   document.getElementById('tallyov').style.display='grid';
 }
 document.getElementById('sound').onclick=e=>{ soundOn=!soundOn; e.currentTarget.textContent=soundOn?'🔊':'🔇';
-  if(!soundOn && 'speechSynthesis'in window) speechSynthesis.cancel(); };
+  if(!soundOn){ stopClip(); if('speechSynthesis'in window) speechSynthesis.cancel(); } };
 document.getElementById('pause').onclick=e=>{ paused=!paused; e.currentTarget.textContent=paused?'▶':'⏸';
+  try{ if(paused){ curClip&&curClip.pause(); } else { curClip&&curClip.play(); } }catch(_){}
   if('speechSynthesis'in window){ try{ paused?speechSynthesis.pause():speechSynthesis.resume(); }catch(_){} } };
 
 loadAll().then(()=>requestAnimationFrame(loop));

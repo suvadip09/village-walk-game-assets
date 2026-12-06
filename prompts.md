@@ -249,4 +249,13 @@ ground shadow, no other objects.
 collected mangoes to the basket's opening.
 Scripts: `scripts/chroma_key.py`. Output: `assets/props/basket.png`
 
+### Sound
+- **Number voice (एक–दस) + phrases** — generated as one Hindi TTS file (TTSMaker,
+  each item separated by a 1–2 s gap), then **auto-split with ffmpeg** on the
+  silences into 16 clips (`assets/audio/n1..n10`, `p1..p6`), trimmed and volume-
+  normalised. Played at the matching moment; robotic browser TTS is only a
+  fallback for numbers above 10.
+- **Music + effects** are generated **in code** (WebAudio): a soft looping
+  pentatonic melody, a "plop" on drop, a win arpeggio. No files needed.
+
 ---
