@@ -129,13 +129,14 @@ async function loadAll(){
 let soundOn=true, voices=[], actx=null, musicTimer=null, musIdx=0;
 function loadVoices(){ try{voices=speechSynthesis.getVoices();}catch(e){} }
 if('speechSynthesis' in window){ loadVoices(); speechSynthesis.onvoiceschanged=loadVoices; }
-function speak(text){
-  if(!soundOn||!('speechSynthesis'in window))return;
+function speak(text,cb){
+  if(!soundOn||!('speechSynthesis'in window)){ cb&&cb(); return; }
   try{ speechSynthesis.cancel();
     const u=new SpeechSynthesisUtterance(text); u.lang='hi-IN'; u.rate=.9; u.pitch=1.25;
     const v=voices.find(v=>(v.lang||'').toLowerCase().startsWith('hi')); if(v)u.voice=v;
+    u.onend=()=>{cb&&cb();}; u.onerror=()=>{cb&&cb();};   // let a voiceSeq wait for the spoken number
     speechSynthesis.speak(u);
-  }catch(e){}
+  }catch(e){ cb&&cb(); }
 }
 // ---------- recorded voice clips (warm human voice; replaces robotic TTS) ----------
 const CLIP={}; let curClip=null;
@@ -149,7 +150,7 @@ function loadClips(){ CLIP_KEYS.forEach(k=>{ try{ const a=new Audio('../assets/a
 function stopClip(){ if(curClip){ try{curClip.pause();curClip.currentTime=0;}catch(e){} curClip=null; } }
 function voice(k,cb){ if(!soundOn){ cb&&cb(); return; }
   const a=CLIP[k];
-  if(!a){ const ft=(k&&k[0]==='n')?(HIN[+k.slice(1)]||''):(CLIP_TEXT[k]||''); if(ft) speak(ft); cb&&cb(); return; }  // TTS fallback
+  if(!a){ const ft=(k&&k[0]==='n')?(HIN[+k.slice(1)]||''):(CLIP_TEXT[k]||''); if(ft) speak(ft,cb); else cb&&cb(); return; }  // TTS fallback (waits for speech)
   try{ stopClip(); a.currentTime=0; curClip=a;
     a.onended=()=>{ if(curClip===a)curClip=null; cb&&cb(); };
     const p=a.play(); if(p&&p.catch)p.catch(()=>{if(curClip===a)curClip=null; cb&&cb();});
@@ -517,7 +518,7 @@ function quizAnswer(n,spoken){
   document.querySelectorAll('#quizopts .optbtn').forEach(b=>{ if(+b.dataset.n===n) b.disabled=true; });
   if(quizTries>=quizMax){ lockQuiz(); markOption(total,'ok');
     qmsg('सही जवाब है: '+total+' 🥭 ('+(HIN[total]||total)+')');
-    if(total<=10) voice('n'+total);
+    voice('n'+total);
     setTimeout(toTally,2800);
   } else {
     qmsg((spoken?('तुमने कहा '+n+' — '):'')+'अरे, ग़लत! फिर कोशिश करो 🙂');
@@ -537,7 +538,7 @@ function showTally(){
   document.getElementById('tallyrows').innerHTML=rows;
   document.getElementById('tallytotal').textContent=total;
   // "आज हमने कुल <total> आम गिने" + "शाबाश", using recorded clips
-  voiceSeq(['p5'].concat(total<=10?['n'+total]:[]).concat(['p6','p4']));
+  voiceSeq(['p5','n'+total,'p6','p4']);   // "आज हमने कुल <संख्या> आम गिने — शाबाश"
   chime(); spawnConfetti(120);
   document.getElementById('tallyov').style.display='grid';
 }
