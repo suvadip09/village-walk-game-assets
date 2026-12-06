@@ -1,163 +1,308 @@
 <!doctype html>
-<html lang="en">
+<html lang="hi">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
-<title>Village Walk — Side-Scroller Demo</title>
+<title>आम गिनती — Counting Game</title>
 <style>
   :root { color-scheme: light; }
   html,body { margin:0; height:100%; overflow:hidden; background:#8ecbff;
-              font-family:system-ui,sans-serif; }
+     font-family:"Segoe UI","Nirmala UI",system-ui,sans-serif; }
   #c { position:fixed; inset:0; width:100vw; height:100vh; display:block; touch-action:none; }
-  #ctl { position:fixed; left:50%; bottom:18px; transform:translateX(-50%);
-         display:flex; gap:10px; z-index:5; }
-  #ctl button { background:rgba(45,108,223,.92); color:#fff; border:0; font-weight:700;
-         padding:12px 18px; border-radius:12px; font-size:16px; cursor:pointer;
-         box-shadow:0 4px 14px rgba(0,0,0,.3); }
-  #ctl button:active { transform:translateY(1px); }
-  #jump { background:rgba(255,160,0,.95); color:#3a2a00; }
+  .ov { position:fixed; inset:0; display:grid; place-items:center; z-index:10;
+     background:rgba(10,20,30,.45); }
+  .card { background:#fff8e7; border:6px solid #ffb300; border-radius:24px;
+     padding:28px 34px; text-align:center; box-shadow:0 12px 40px rgba(0,0,0,.4); max-width:86%; }
+  .card h1 { margin:.1em 0 .3em; font-size:30px; color:#c15a00; }
+  .card p { margin:.2em 0 1em; font-size:18px; color:#5a4321; }
+  .btn { background:#2fb344; color:#fff; border:0; font-weight:800; font-size:22px;
+     padding:14px 30px; border-radius:16px; cursor:pointer; box-shadow:0 5px 0 #1f7e2f; }
+  .btn:active { transform:translateY(3px); box-shadow:0 2px 0 #1f7e2f; }
+  #sound { position:fixed; top:14px; right:14px; z-index:9; background:rgba(255,255,255,.9);
+     border:0; border-radius:50%; width:48px; height:48px; font-size:22px; cursor:pointer;
+     box-shadow:0 3px 10px rgba(0,0,0,.25); }
 </style>
 </head>
 <body>
   <canvas id="c"></canvas>
-  <div id="ctl">
-    <button id="auto">▶ Auto-walk</button>
-    <button id="left">◀</button>
-    <button id="jump">⤴ Jump</button>
-    <button id="right">▶</button>
-    <button id="reset">↻ Restart</button>
+  <button id="sound" title="आवाज़">🔊</button>
+
+  <div id="startov" class="ov">
+    <div class="card">
+      <h1>🥭 आम गिनती</h1>
+      <p>आओ बच्चों, आम गिनना सीखें!</p>
+      <button class="btn" id="startbtn">▶ खेल शुरू करें</button>
+    </div>
   </div>
 
-<!-- sprite frame map, emitted by build_spritesheet.py (sets window.SPRITE_JSON) -->
+  <div id="doneov" class="ov" style="display:none">
+    <div class="card">
+      <h1>🎉 शाबाश!</h1>
+      <p id="donetext">तुमने सब आम गिन लिए!</p>
+      <button class="btn" id="againbtn">↺ फिर से खेलें</button>
+    </div>
+  </div>
+
 <script src="../assets/sprites/character_spritesheet.js"></script>
 <script>
-const PARALLAX = [
-  { file:'sky.png',  speed:0.15 },
-  { file:'far.png',  speed:0.35 },
-  { file:'mid.png',  speed:0.60 },
-  { file:'near.png', speed:1.00 },
-];
-// props placed in the world: file, world-x, draw-height as a fraction of screen H
-const PROPS = [
-  { f:'mango_tree.png',   x:460,  h:0.42 },
-  { f:'hut.png',          x:820,  h:0.40 },
-  { f:'bush.png',         x:1120, h:0.26 },
-  { f:'haystack.png',     x:1420, h:0.30 },
-  { f:'signboard.png',    x:1780, h:0.30 },
-  { f:'rock.png',         x:2100, h:0.22 },
-  { f:'bullock_cart.png', x:2420, h:0.30 },
-  { f:'mango_tree.png',   x:2780, h:0.46 },
-  { f:'clay_pot.png',     x:3080, h:0.20 },
-  { f:'well.png',         x:3500, h:0.42 },
-];
-const WORLD_W = 3800;
+const TOTAL = 5;
+const HIN = ['','एक','दो','तीन','चार','पाँच','छह','सात','आठ','नौ','दस'];
+const PARALLAX = ['sky.png','far.png','mid.png','near.png'];
 
-const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-let W=0, H=0, groundY=0, GROUND_H=0;
-function resize(){
-  W = cv.width = Math.floor(window.innerWidth);
-  H = cv.height = Math.floor(window.innerHeight);
-  GROUND_H = Math.round(H*0.16);
-  groundY = H - GROUND_H;
-}
-window.addEventListener('resize', resize); resize();
+const cv=document.getElementById('c'), ctx=cv.getContext('2d');
+let W=0,H=0,groundY=0,GRASS_Y=0;
+// GRASS_Y = screen row of the lane's grass line (the back edge of the path).
+// groundY = where the kid/tree/pot actually stand — down ON the dirt road,
+// a little below the grass line, so the kid walks on the road, not the edge.
+function resize(){ W=cv.width=innerWidth; H=cv.height=innerHeight;
+  GRASS_Y=Math.round(H*0.84); groundY=Math.round(H*0.90); }
+addEventListener('resize',resize); resize();
 
-const assets = {};
-function loadImg(src){ return new Promise(r=>{ const i=new Image(); i.onload=()=>r(i); i.onerror=()=>r(null); i.src=src; }); }
+// ---------- assets ----------
+const A={};
+const loadImg=s=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=s;});
 async function loadAll(){
-  assets.layers = await Promise.all(PARALLAX.map(L=>loadImg('../assets/parallax/'+L.file)));
-  assets.ground = await loadImg('../assets/textures/ground.png');
-  assets.sprite = await loadImg('../assets/sprites/character_spritesheet.png');
-  assets.props = {};
-  const uniq=[...new Set(PROPS.map(p=>p.f))];
-  await Promise.all(uniq.map(async f=> assets.props[f]=await loadImg('../assets/props/'+f)));
-  assets.json = window.SPRITE_JSON;
+  A.layers=await Promise.all(PARALLAX.map(f=>loadImg('../assets/parallax/'+f)));
+  A.ground=await loadImg('../assets/textures/lane.png');
+  A.sprite=await loadImg('../assets/sprites/character_spritesheet.png');
+  A.tree=await loadImg('../assets/props/mango_tree.png');
+  A.pot=await loadImg('../assets/props/clay_pot.png');
+  A.mango=await loadImg('../assets/props/mango.png');
+  A.json=window.SPRITE_JSON;
 }
 
-// ---- state ----
-const player = { x:160, y:0, vy:0, onGround:true, dir:1, moving:false, animT:0 };
-let cameraX=0, auto=false;
-const keys={};
-function reset(){
-  player.x=160; player.y=0; player.vy=0; player.onGround=true; player.moving=false;
-  cameraX=0; auto=false; document.getElementById('auto').textContent='▶ Auto-walk';
+// ---------- audio ----------
+let soundOn=true, voices=[], actx=null;
+function loadVoices(){ try{voices=speechSynthesis.getVoices();}catch(e){} }
+if('speechSynthesis' in window){ loadVoices(); speechSynthesis.onvoiceschanged=loadVoices; }
+function speak(text){
+  if(!soundOn||!('speechSynthesis'in window))return;
+  try{ speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(text); u.lang='hi-IN'; u.rate=.9; u.pitch=1.25;
+    const v=voices.find(v=>(v.lang||'').toLowerCase().startsWith('hi')); if(v)u.voice=v;
+    speechSynthesis.speak(u);
+  }catch(e){}
 }
+function ac(){ if(!actx){try{actx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}} return actx; }
+function beep(freq,dur=.25,type='sine',vol=.3){
+  if(!soundOn)return; const c=ac(); if(!c)return;
+  try{const o=c.createOscillator(),g=c.createGain();
+    o.type=type;o.frequency.value=freq;
+    g.gain.setValueAtTime(.0001,c.currentTime);
+    g.gain.exponentialRampToValueAtTime(vol,c.currentTime+.01);
+    g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+dur);
+    o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+dur+.02);
+  }catch(e){}
+}
+const pop=()=>beep(660,.2,'sine',.35);
+const chime=()=>[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.3,'triangle',.3),i*140));
 
-// ---- drawing ----
+// ---------- state ----------
+let phase='ready', pt=0, bubble='', count=0, popup=null, confetti=[], jumped=false;
+const kid={ x:0,y:0,vy:0,onGround:true, mode:'idle', animT:0 };
+let mangoes=[];
+
+// layout helpers (recomputed each frame -> responsive)
+const L=()=>({
+  treeX:W*0.74, treeH:H*0.52, treeTopY:groundY-H*0.52,
+  potX:W*0.50, potH:H*0.17,
+  kidStartX:W*0.06, kidStopX:W*0.30, kidH:H*0.26,
+});
+const SLOTS=[{fx:-.18,fy:.30},{fx:.14,fy:.24},{fx:-.02,fy:.42},{fx:.22,fy:.40},{fx:-.22,fy:.52}];
+function treeW(l){ return A.tree? A.tree.width*(l.treeH/A.tree.height):l.treeH; }
+function mangoHome(i){ const l=L(),tw=treeW(l);
+  return { x:l.treeX+SLOTS[i].fx*tw, y:l.treeTopY+SLOTS[i].fy*l.treeH }; }
+function potMouth(){ const l=L(); return { x:l.potX, y:groundY-l.potH*0.72 }; }
+function potSlot(i){ const p=potMouth(), s=H*0.05;
+  return { x:p.x+((i%3)-1)*s, y:p.y-Math.floor(i/3)*s*0.7 }; }
+
+function startGame(){
+  phase='intro'; pt=0; bubble=''; count=0; popup=null; confetti=[]; jumped=false;
+  const l=L(); kid.x=l.kidStartX; kid.y=0; kid.vy=0; kid.onGround=true; kid.mode='talk'; kid.animT=0;
+  mangoes=[];
+  for(let i=0;i<TOTAL;i++){ const h=mangoHome(i); mangoes.push({state:'tree',slot:i,x:h.x,y:h.y}); }
+  say('बच्चों, आज हम गिनती सीखेंगे!');
+}
+function say(t){ bubble=t; speak(t); }
+
+// ---------- drawing ----------
+const mangoH=()=>H*0.075;
 function drawParallax(){
-  for(let i=0;i<4;i++){
-    const img=assets.layers[i]; if(!img) continue;
-    const scale=H/img.height, w=img.width*scale;
-    let x=-((cameraX*PARALLAX[i].speed)%w); if(x>0)x-=w;
-    for(;x<W;x+=w) ctx.drawImage(img,x,0,w,H);
+  for(let i=0;i<4;i++){ const img=A.layers[i]; if(!img)continue;
+    const s=H/img.height,w=img.width*s; let x=(W-w)/2;   // centred, static
+    ctx.drawImage(img,x,0,w,H);
+    if(w<W){ ctx.drawImage(img,x-w,0,w,H); ctx.drawImage(img,x+w,0,w,H); }
   }
 }
-function drawGround(){
-  const img=assets.ground; if(!img) return;
-  const scale=GROUND_H/img.height, tw=img.width*scale;
-  let x=-((cameraX)%tw); if(x>0)x-=tw;
-  for(;x<W;x+=tw) ctx.drawImage(img,x,groundY,tw,GROUND_H);
+// AI-generated grassy dirt lane (lane.png), chroma-keyed + made seamless by
+// scripts. LANE_GRASS_FRAC = where the solid grass line sits in the image, so
+// we can land it exactly on groundY (the line the kid walks on).
+const LANE_GRASS_FRAC=0.161;
+function drawGround(){ const img=A.ground;
+  if(!img){ ctx.fillStyle='#d79a57'; ctx.fillRect(0,GRASS_Y,W,H-GRASS_Y); return; }
+  const Hs=(H-GRASS_Y)/(1-LANE_GRASS_FRAC); // scale so dirt reaches screen bottom
+  const top=GRASS_Y-LANE_GRASS_FRAC*Hs;     // grass line lands on GRASS_Y
+  const tw=img.width*(Hs/img.height);
+  for(let x=-tw;x<W+tw;x+=tw) ctx.drawImage(img,x,top,tw,Hs);
 }
-function drawProps(){
-  for(const p of PROPS){
-    const img=assets.props[p.f]; if(!img) continue;
-    const h=p.h*H, w=img.width*(h/img.height), sx=p.x-cameraX;
-    if(sx+w<0||sx-w>W) continue;
-    ctx.drawImage(img, sx-w/2, groundY-h+6, w, h);
-  }
+function drawTree(){ const l=L(),img=A.tree; if(!img)return;
+  const h=l.treeH,w=img.width*(h/img.height);
+  ctx.drawImage(img,l.treeX-w/2,groundY-h+6,w,h);
 }
-function drawPlayer(){
-  const sp=assets.sprite, J=assets.json; if(!sp||!J) return;
+function drawPot(){ const l=L(),img=A.pot; if(!img)return;
+  const h=l.potH,w=img.width*(h/img.height);
+  ctx.drawImage(img,l.potX-w/2,groundY-h+4,w,h);
+}
+function drawMango(m){ const img=A.mango; if(!img)return;
+  const h=mangoH(),w=img.width*(h/img.height);
+  ctx.drawImage(img,m.x-w/2,m.y-h/2,w,h);
+}
+function drawKid(){ const sp=A.sprite,J=A.json; if(!sp||!J)return;
+  const l=L();
   let r;
-  if(player.moving){
-    const a=J.animations.walk; r=a.frames[Math.floor(player.animT)%a.count];
-  } else {
-    // idle: hold a single still standing pose (no hand/mouth movement)
-    const wv=J.animations.wave||J.animations.walk; r=wv.frames[wv.count-1];
-  }
-  const drawH=H*0.30, drawW=J.frameWidth*(drawH/J.frameHeight);
-  const sx=player.x-cameraX, foot=groundY - player.y + 10;
-  ctx.save();
-  if(player.dir<0){ ctx.translate(sx,0); ctx.scale(-1,1); ctx.translate(-sx,0); }
-  ctx.drawImage(sp, r.x, r.y, r.w, r.h, sx-drawW/2, foot-drawH, drawW, drawH);
+  if(kid.mode==='walk'){ const a=J.animations.walk; r=a.frames[Math.floor(kid.animT)%a.count]; }
+  else if(kid.mode==='talk'){ const a=J.animations.wave; r=a.frames[Math.floor(kid.animT)%a.count]; }
+  else { const a=J.animations.wave; r=a.frames[a.count-1]; }        // idle: still stand
+  const dh=l.kidH, dw=J.frameWidth*(dh/J.frameHeight);
+  const foot=groundY-kid.y+10;
+  ctx.drawImage(sp,r.x,r.y,r.w,r.h, kid.x-dw/2, foot-dh, dw, dh);
+}
+function drawBubble(){ if(!bubble)return;
+  const l=L(); const fs=Math.max(16,H*0.032); ctx.font='700 '+fs+'px "Nirmala UI",system-ui,sans-serif';
+  const pad=fs*0.7, tw=ctx.measureText(bubble).width, bw=tw+pad*2, bh=fs+pad*1.4;
+  let bx=kid.x, by=(groundY-kid.y+10)-l.kidH-bh-10;
+  bx=Math.max(bw/2+8,Math.min(W-bw/2-8,bx)); by=Math.max(8,by);
+  ctx.fillStyle='#fff'; ctx.strokeStyle='#ffb300'; ctx.lineWidth=4;
+  roundRect(bx-bw/2,by,bw,bh,16); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(bx-10,by+bh); ctx.lineTo(bx+10,by+bh); ctx.lineTo(bx,by+bh+16); ctx.closePath();
+  ctx.fillStyle='#fff'; ctx.fill(); ctx.strokeStyle='#ffb300'; ctx.stroke();
+  ctx.fillStyle='#c15a00'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(bubble,bx,by+bh/2);
+}
+function roundRect(x,y,w,h,r){ ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+function drawCounter(){
+  const fs=Math.max(20,H*0.045); ctx.font='800 '+fs+'px system-ui';
+  ctx.textAlign='left'; ctx.textBaseline='top';
+  ctx.lineWidth=5; ctx.strokeStyle='rgba(0,0,0,.35)'; ctx.fillStyle='#fff';
+  const t='🥭 '+count+' / '+TOTAL;
+  ctx.strokeText(t,16,14); ctx.fillText(t,16,14);
+}
+function drawPopup(){ if(!popup)return;
+  const k=popup.t; const scale=1+Math.min(k,.3)*1.2; const alpha=1-Math.max(0,(k-.6)/.6);
+  ctx.save(); ctx.globalAlpha=Math.max(0,alpha);
+  ctx.translate(W/2,H*0.32); ctx.scale(scale,scale);
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.font='900 '+(H*0.16)+'px system-ui'; ctx.lineWidth=10; ctx.strokeStyle='#c15a00'; ctx.fillStyle='#ffd21e';
+  ctx.strokeText(popup.d,0,0); ctx.fillText(popup.d,0,0);
+  ctx.font='800 '+(H*0.06)+'px "Nirmala UI",system-ui'; ctx.fillStyle='#fff'; ctx.strokeStyle='#c15a00'; ctx.lineWidth=5;
+  ctx.strokeText(popup.w,0,H*0.11); ctx.fillText(popup.w,0,H*0.11);
   ctx.restore();
 }
+function drawConfetti(){ for(const c of confetti){ ctx.save(); ctx.translate(c.x,c.y); ctx.rotate(c.r);
+  ctx.fillStyle=c.c; ctx.fillRect(-5,-8,10,16); ctx.restore(); } }
 
-// ---- update ----
-function update(){
-  let mv=0;
-  if(keys['ArrowRight']||keys['d']||keys['_r']||auto) mv=1;
-  if(keys['ArrowLeft']||keys['a']||keys['_l']) mv=-1;
-  player.moving = mv!==0;
-  if(mv) player.dir=mv;
-  player.x = Math.max(80, Math.min(WORLD_W-80, player.x + mv*2.6));
-  if(auto && player.x>=WORLD_W-80){ auto=false; document.getElementById('auto').textContent='▶ Auto-walk'; }
+// ---------- update ----------
+function update(dt){
+  pt+=dt;
+  if(kid.mode==='walk'||kid.mode==='talk') kid.animT+=0.14;
+  // jump physics
+  if(!kid.onGround){ kid.y+=kid.vy; kid.vy-=0.8; if(kid.y<=0){kid.y=0;kid.vy=0;kid.onGround=true;} }
 
-  if((keys['_j']||keys[' ']||keys['ArrowUp']) && player.onGround){ player.vy=14; player.onGround=false; }
-  if(!player.onGround){ player.y+=player.vy; player.vy-=0.7; if(player.y<=0){player.y=0;player.vy=0;player.onGround=true;} }
-
-  player.animT += player.moving ? 0.105 : 0;  // freeze animation when standing
-  cameraX = Math.max(0, Math.min(WORLD_W-W, player.x - W*0.30));
+  if(phase==='intro'){
+    if(pt>2600 && bubble!=='चलो मेरे साथ!'){ say('चलो मेरे साथ!'); }
+    if(pt>4600){ phase='walk'; pt=0; kid.mode='walk'; jumped=false; }
+  }
+  else if(phase==='walk'){
+    const l=L(); kid.x+=2.4;
+    if(!jumped && kid.x>(l.kidStartX+l.kidStopX)/2 && kid.onGround){ kid.vy=15; kid.onGround=false; jumped=true; }
+    if(kid.x>=l.kidStopX){ kid.x=l.kidStopX; phase='arrive'; pt=0; kid.mode='talk'; say('चलो, आम गिनते हैं!'); }
+  }
+  else if(phase==='arrive'){
+    if(pt>2600){ phase='count'; pt=0; kid.mode='idle'; say('आम को मटके में डालो'); }
+  }
+  else if(phase==='count'){
+    if(pt>3000 && bubble==='आम को मटके में डालो') bubble='';   // clear hint after a bit
+    // keep tree mangoes pinned to their slots (responsive)
+    for(const m of mangoes){ if(m.state==='tree'){ const h=mangoHome(m.slot); m.x=h.x; m.y=h.y; }
+      else if(m.state==='pot'){ const s=potSlot(m.potIndex); m.x=s.x; m.y=s.y; } }
+    if(count>=TOTAL){ phase='finishing'; pt=0; kid.mode='talk'; say('शाबाश! सब आम गिन लिए!'); chime(); spawnConfetti(); }
+  }
+  else if(phase==='finishing'){
+    for(const m of mangoes){ if(m.state==='pot'){ const s=potSlot(m.potIndex); m.x=s.x; m.y=s.y; } }
+    if(pt>1800){ phase='done'; showDone(); }
+  }
+  // popup + confetti
+  if(popup){ popup.t+=dt/1000; if(popup.t>1.3) popup=null; }
+  for(const c of confetti){ c.x+=c.vx; c.y+=c.vy; c.vy+=0.25; c.r+=c.vr; }
+  confetti=confetti.filter(c=>c.y<H+30);
 }
-function loop(){
-  update();
+function spawnConfetti(){ const cols=['#ff5252','#ffd21e','#2fb344','#2d8cff','#ff8f2e','#e24bd0'];
+  for(let i=0;i<120;i++) confetti.push({x:Math.random()*W,y:-20-Math.random()*H*0.5,
+    vx:(Math.random()-.5)*4, vy:2+Math.random()*3, r:Math.random()*6, vr:(Math.random()-.5)*.3,
+    c:cols[i%cols.length]}); }
+
+function collect(m){ if(m.state!=='tree')return;
+  m.state='pot'; m.potIndex=count; count++;
+  const s=potSlot(m.potIndex); m.x=s.x; m.y=s.y;
+  popup={d:String(count), w:HIN[count], t:0};
+  speak(HIN[count]); pop();
+  bubble='';
+}
+
+// ---------- render loop ----------
+let last=0;
+function loop(ts){ const dt=Math.min(50,ts-last); last=ts;
+  if(phase!=='ready') update(dt);
   ctx.clearRect(0,0,W,H);
-  drawParallax(); drawProps(); drawGround(); drawPlayer();
+  drawParallax();
+  drawGround();                 // road drawn first so actors stand ON it
+  drawTree();
+  // tree mangoes behind the pot/kid
+  for(const m of mangoes) if(m.state==='tree') drawMango(m);
+  drawPot();
+  for(const m of mangoes) if(m.state==='pot') drawMango(m);
+  drawKid();
+  if(drag.m) drawMango(drag.m);
+  drawBubble();
+  if(phase==='count'||phase==='finishing'||phase==='done') drawCounter();
+  drawPopup();
+  drawConfetti();
   requestAnimationFrame(loop);
 }
 
-// ---- input ----
-addEventListener('keydown',e=>{ keys[e.key]=true; if([' ','ArrowUp'].includes(e.key))e.preventDefault(); });
-addEventListener('keyup',  e=>{ keys[e.key]=false; });
-const hold=(id,k)=>{ const el=document.getElementById(id);
-  const on=e=>{e.preventDefault();keys[k]=true;}, off=e=>{e.preventDefault();keys[k]=false;};
-  el.addEventListener('mousedown',on); el.addEventListener('mouseup',off); el.addEventListener('mouseleave',off);
-  el.addEventListener('touchstart',on,{passive:false}); el.addEventListener('touchend',off); };
-hold('left','_l'); hold('right','_r'); hold('jump','_j');
-document.getElementById('auto').onclick=e=>{ auto=!auto; e.target.textContent=auto?'⏸ Stop':'▶ Auto-walk'; };
-document.getElementById('reset').onclick=()=>reset();
+// ---------- input (drag + tap) ----------
+const drag={m:null,sx:0,sy:0,moved:false};
+function pos(e){ const r=cv.getBoundingClientRect();
+  const p=e.touches?e.touches[0]:e; return {x:p.clientX-r.left, y:p.clientY-r.top}; }
+function grabAt(x,y){ const rad=mangoH()*0.8;
+  for(let i=mangoes.length-1;i>=0;i--){ const m=mangoes[i];
+    if(m.state==='tree' && Math.hypot(m.x-x,m.y-y)<rad) return m; }
+  return null; }
+function down(e){ if(phase!=='count')return; const p=pos(e); const m=grabAt(p.x,p.y);
+  if(m){ e.preventDefault(); drag.m=m; m.state='drag'; drag.sx=p.x; drag.sy=p.y; drag.moved=false; m.x=p.x; m.y=p.y; } }
+function move(e){ if(!drag.m)return; e.preventDefault(); const p=pos(e);
+  drag.m.x=p.x; drag.m.y=p.y; if(Math.hypot(p.x-drag.sx,p.y-drag.sy)>10) drag.moved=true; }
+function up(e){ if(!drag.m)return; const m=drag.m; drag.m=null;
+  const pm=potMouth(), overPot=Math.hypot(m.x-pm.x,m.y-pm.y)<L().potH*1.1;
+  if(overPot || !drag.moved){ m.state='tree'; collect(m); }   // drop in pot OR tap -> collect
+  else { m.state='tree'; const h=mangoHome(m.slot); m.x=h.x; m.y=h.y; } }
+cv.addEventListener('mousedown',down); addEventListener('mousemove',move); addEventListener('mouseup',up);
+cv.addEventListener('touchstart',down,{passive:false}); cv.addEventListener('touchmove',move,{passive:false}); addEventListener('touchend',up);
 
-loadAll().then(()=>{ reset(); requestAnimationFrame(loop); });
+// ---------- overlays ----------
+function unlockAudio(){ const c=ac(); if(c&&c.state==='suspended')c.resume();
+  if('speechSynthesis'in window){ try{speechSynthesis.resume();}catch(e){} loadVoices(); } }
+document.getElementById('startbtn').onclick=()=>{ unlockAudio();
+  document.getElementById('startov').style.display='none'; startGame(); };
+document.getElementById('againbtn').onclick=()=>{ document.getElementById('doneov').style.display='none'; startGame(); };
+function showDone(){ document.getElementById('donetext').textContent='तुमने '+HIN[TOTAL]+' आम गिन लिए! 🥭';
+  document.getElementById('doneov').style.display='grid'; }
+document.getElementById('sound').onclick=e=>{ soundOn=!soundOn; e.target.textContent=soundOn?'🔊':'🔇';
+  if(!soundOn && 'speechSynthesis'in window) speechSynthesis.cancel(); };
+
+loadAll().then(()=>requestAnimationFrame(loop));
 </script>
 </body>
 </html>

@@ -8,15 +8,19 @@ built with an **AI-for-generation / code-for-everything-else** pipeline.
 > tiling, sprite-sheet building, compression, and the playable demo — is a
 > **script Claude wrote and ran**. No Photopea, Blender, or Microsoft Photos.
 
-**Theme:** an Indian village. **Demo:** the character walks across the parallax
-village scene using the sprite sheet, with the props placed in the world.
+**Theme:** an Indian village. **Demo:** a **Hindi counting game** (Kiddopia-style)
+— a village child greets the player, walks the village lane, then the player drags
+mangoes from the tree into a clay pot while the child counts them aloud in Hindi
+(एक, दो, तीन…). The earlier walk-across side-scroller is kept as
+`demo/sidescroller.html`.
 
 ---
 
 ## 🎮 The demos
 | File | What it shows |
 |---|---|
-| `demo/index.html` | **The playable game** — fullscreen side-scroller: the character walks across the parallax village using the sprite sheet, with the props placed in the world. Walk ← →, jump with Space/tap. Single file. |
+| `demo/index.html` | **The playable game** — fullscreen Hindi counting game: the child greets you, walks the lane and jumps, then you drag/tap the 5 mangoes from the tree into the clay pot and the child counts each one aloud in Hindi (एक, दो, तीन, चार, पाँच) with a big Devanagari digit, finishing with confetti and *फिर से खेलें* (play again). Single file, works from `file://`. |
+| `demo/sidescroller.html` | The earlier walk-across side-scroller build (kept for reference). |
 | `demo/parallax.html` | The 4 background layers scrolling at different speeds. |
 | `demo/tile-test.html` | The ground texture tiled 3×3 with a toggle proving no seams. |
 
@@ -36,9 +40,10 @@ processing = script runtime).
 | 2 | **Prop pack** | ChatGPT — 10 props on white | `slice_sheet.py` (rembg + connected-components + dilation) | `assets/props/*.png` (×10) | gen ~5 min · proc ~40 s |
 | 3 | **Parallax (4 layers)** | ChatGPT — sky + 3 magenta-keyed layers | `chroma_key.py` → `make_seamless.py` → `build_parallax.py` | `assets/parallax/*.png` + `demo/parallax.html` | gen ~12 min · proc ~20 s |
 | 4 | **Seamless texture** | ChatGPT — 1 ground tile | `make_seamless.py --axis both` → `tile_grid.py` | `assets/textures/ground.png` + `demo/tile-test.html` | gen ~3 min · proc ~10 s |
+| 4b | **Grassy lane** | ChatGPT — side-view grass+dirt path on magenta | `chroma_key.py` → `make_seamless.py --axis x` | `assets/textures/lane.png` (the walking ground) | gen ~3 min · proc ~15 s |
 | 5 | **Animated character** | Kling — walk + wave (image→video, 9:16) | `extract_frames.py` (OpenCV + rembg) → `build_spritesheet.py` | `assets/sprites/character_spritesheet.png` + `.json` | gen ~30–90 min (queue) · proc ~1 min |
 | 6 | **Optimise** | — | `optimize.py` (resize caps + pngquant) | whole `assets/` pack | proc ~20 s |
-| 7 | **Playable demo** | — | hand-written `demo/index.html` (Canvas 2D) | the game | — |
+| 7 | **Playable demo** | — | hand-written `demo/index.html` (Canvas 2D + Web Speech API Hindi TTS) | the Hindi counting game | — |
 
 ### Why key choices were made
 - **rembg (AI segmentation), not white-colour keying** for the character —
@@ -74,6 +79,8 @@ python3 scripts/split_views.py assets/character/character_fullsheet.png assets/c
 python3 scripts/slice_sheet.py raw_uploads/props/props_raw.webp assets/props --names mango_tree hut rock signboard clay_pot bush haystack bullock_cart well mango
 python3 scripts/build_parallax.py
 python3 scripts/make_seamless.py raw_uploads/texture/ground_raw.webp assets/textures/ground.png --axis both
+python3 scripts/chroma_key.py raw_uploads/texture/lane_raw.webp assets/textures/lane.png   # grassy walking lane
+python3 scripts/make_seamless.py assets/textures/lane.png assets/textures/lane.png --axis x
 python3 scripts/extract_frames.py raw_uploads/animation/walk.mp4 assets/sprites/walk_frames --frames 5,12,19,26,33,40,47,54  # one clean walk cycle (avoids moonwalk)
 python3 scripts/extract_frames.py raw_uploads/animation/wave.mp4 assets/sprites/wave_frames --count 5
 python3 scripts/build_spritesheet.py assets/sprites/character_spritesheet.png assets/sprites/character_spritesheet.json --anim walk:assets/sprites/walk_frames --anim wave:assets/sprites/wave_frames

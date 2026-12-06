@@ -94,10 +94,13 @@ BRIGHT MAGENTA (#FF00FF). Edges line up for seamless looping. Wide landscape.
 **Layer 3 — mid (village):**
 ```
 A wide 2D cartoon mid-ground layer of a lively Indian village: leafy trees,
-small thatched huts, a temple dome, spread evenly along the BOTTOM half.
-Everything ABOVE is ONE flat SOLID BRIGHT MAGENTA (#FF00FF). Edges connect for
-seamless looping. Wide landscape.
+small thatched huts, a simple village school/house with a blue roof, spread
+evenly along the BOTTOM half. Everything ABOVE is ONE flat SOLID BRIGHT MAGENTA
+(#FF00FF). Edges connect for seamless looping. Wide landscape.
 ```
+> **Note:** the mid layer was regenerated without any temple/religious building
+> so the game is inclusive for children of all backgrounds — a neutral village
+> school was used instead. Re-keyed and re-tiled with the same scripts.
 **Layer 4 — near (foreground):**
 ```
 A wide 2D cartoon foreground layer: lush grass tufts, bushes, small flowers and
@@ -184,14 +187,50 @@ Result: pack **6.33 MB → 1.68 MB** (budget 5 MB).
 
 ---
 
-## 7. Playable demo
+## 7. Grassy village lane (walking ground)
+
+The flat ground texture (#4) read as a bare brown strip under the character, so
+a richer side-view **grassy dirt lane** was generated for the character to walk
+on.
+
+### Image-generation prompt (ChatGPT / DALL·E)
+```
+2D side-scrolling game ground tile, side view (camera facing straight on,
+eye-level, NOT top-down). A cheerful Indian village dirt footpath running
+horizontally: warm light-brown packed-earth path in the lower half, with a lush
+green grass strip with slightly uneven grassy top edge along the upper part.
+Scatter small simple wildflowers (pink, white, yellow, orange), little grass
+tufts and a few small pebbles on the grass. Bright, flat, clean cartoon style
+with bold outlines, children's mobile learning game style. Seamless and tileable
+left-to-right. Wide horizontal banner. The area ABOVE the grass is ONE flat
+SOLID BRIGHT MAGENTA (#FF00FF). No characters, no buildings, no text.
+```
+
+### Claude prompt (processing)
+> Key out the magenta so only the grass+dirt strip remains, trim the transparent
+> top, and make it tile seamlessly left-to-right. Measure where the solid grass
+> line sits so the game can land the character's walking line on the dirt (not on
+> the grass edge).
+
+Scripts: `scripts/chroma_key.py`, `scripts/make_seamless.py` (`--axis x`)
+Output: `assets/textures/lane.png` (seamless, grass line measured at 16% from top)
+
+---
+
+## 8. Playable demo — Hindi counting game
 
 ### Claude prompt (build)
-> Build a single-file HTML5 Canvas demo: the character walks across the parallax
-> village using the sprite sheet, the ground texture tiles along the bottom, and
-> the props are placed in the world. Keyboard + touch controls (walk, jump,
-> auto-walk), works from file://.
+> Build a single-file HTML5 Canvas game (Kiddopia-style) for Grade 3. A village
+> child appears and says, in Hindi, "बच्चों, आज हम गिनती सीखेंगे!", walks in and
+> jumps once, then stops by the mango tree and says "आम को मटके में डालो". The
+> player drags (or taps) each of the 5 mangoes from the tree into the clay pot;
+> as each one drops the child pronounces the number out loud in Hindi (एक, दो,
+> तीन, चार, पाँच) via the Web Speech API and a big Devanagari digit pops up. When
+> all are counted the child says "शाबाश! सब आम गिन लिए!" with confetti and a
+> "फिर से खेलें" (play again) button. The character stands on the grassy lane,
+> full legs visible on the road, works from file:// with a sound toggle.
 
-Output: `demo/index.html`
+Output: `demo/index.html` (the playable counting game)
+The earlier side-scroller build is kept as `demo/sidescroller.html`.
 
 ---

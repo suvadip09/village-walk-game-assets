@@ -16,3 +16,8 @@
 5. **Placed props overlap the parallax mid-layer**, making the scene busy, since
    the generated mid layer already contains huts/trees. Workaround: props are
    foot-anchored on the ground line in front, and kept smaller than the layer art.
+6. **Hindi voice depends on the device** — the counting game speaks the numbers
+   with the browser's Web Speech API (`lang='hi-IN'`). Claude can't bundle a
+   voice, so pronunciation quality varies by device/OS, and a device with no
+   Hindi voice falls back to a default one. The on-screen Devanagari digits and
+   counting still work regardless.
