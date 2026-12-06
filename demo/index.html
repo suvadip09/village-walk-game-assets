@@ -12,54 +12,71 @@
   .ov { position:fixed; inset:0; display:grid; place-items:center; z-index:10;
      background:rgba(10,20,30,.45); }
   .card { background:#fff8e7; border:6px solid #ffb300; border-radius:24px;
-     padding:28px 34px; text-align:center; box-shadow:0 12px 40px rgba(0,0,0,.4); max-width:86%; }
+     padding:26px 32px; text-align:center; box-shadow:0 12px 40px rgba(0,0,0,.4); max-width:88%; }
   .card h1 { margin:.1em 0 .3em; font-size:30px; color:#c15a00; }
   .card p { margin:.2em 0 1em; font-size:18px; color:#5a4321; }
   .btn { background:#2fb344; color:#fff; border:0; font-weight:800; font-size:22px;
      padding:14px 30px; border-radius:16px; cursor:pointer; box-shadow:0 5px 0 #1f7e2f; }
   .btn:active { transform:translateY(3px); box-shadow:0 2px 0 #1f7e2f; }
-  /* start screen: put the start button near the bottom so the scene shows above it */
+  /* start screen: start button near the bottom so the scene shows above it */
   #startov { place-items:end center; }
   #startov .card { margin-bottom:6vh; }
-  #sound { position:fixed; top:14px; right:14px; z-index:9; background:rgba(255,255,255,.9);
+  .iconbtn { position:fixed; top:14px; z-index:9; background:rgba(255,255,255,.9);
      border:0; border-radius:50%; width:48px; height:48px; font-size:22px; cursor:pointer;
      box-shadow:0 3px 10px rgba(0,0,0,.25); }
+  #sound { right:14px; }
+  #pause { right:72px; }
+  /* tally screen */
+  #tallyov .card { max-width:92%; width:420px; }
+  .trow { display:flex; align-items:center; justify-content:space-between; gap:10px;
+     font-size:20px; color:#5a4321; margin:8px 0; }
+  .trow .mg { flex:1; text-align:left; font-size:19px; line-height:1.3; word-break:break-word; }
+  .trow .num { font-weight:800; color:#c15a00; min-width:28px; }
+  .tsum { border-top:3px dashed #ffb300; margin-top:12px; padding-top:12px;
+     font-size:26px; font-weight:800; color:#c15a00; display:flex; justify-content:space-between; }
 </style>
 </head>
 <body>
   <canvas id="c"></canvas>
-  <button id="sound" title="आवाज़">🔊</button>
+  <button id="pause" class="iconbtn" title="रोकें">⏸</button>
+  <button id="sound" class="iconbtn" title="आवाज़">🔊</button>
 
   <div id="startov" class="ov">
     <div class="card">
       <h1>🥭 आम गिनती</h1>
-      <p>आओ बच्चों, आम गिनना सीखें!</p>
+      <p>आओ बच्चों, पेड़ों से आम गिनना सीखें!</p>
       <button class="btn" id="startbtn">▶ खेल शुरू करें</button>
     </div>
   </div>
 
-  <div id="doneov" class="ov" style="display:none">
+  <div id="tallyov" class="ov" style="display:none">
     <div class="card">
-      <h1>🎉 शाबाश!</h1>
-      <p id="donetext">तुमने सब आम गिन लिए!</p>
-      <button class="btn" id="againbtn">↺ फिर से खेलें</button>
+      <h1>🎉 आज की गिनती</h1>
+      <div id="tallyrows"></div>
+      <div class="tsum"><span>कुल आम 🥭</span><span id="tallytotal">0</span></div>
+      <button class="btn" id="againbtn" style="margin-top:16px">↺ फिर से खेलें</button>
     </div>
   </div>
 
 <script src="../assets/sprites/character_spritesheet.js"></script>
 <script>
-const TOTAL = 5;
-const HIN = ['','एक','दो','तीन','चार','पाँच','छह','सात','आठ','नौ','दस'];
+const N = 3;                       // number of mango trees
+const HIN = ['','एक','दो','तीन','चार','पाँच','छह','सात','आठ','नौ','दस',
+  'ग्यारह','बारह','तेरह','चौदह','पंद्रह','सोलह','सत्रह','अठारह','उन्नीस','बीस',
+  'इक्कीस','बाईस','तेईस','चौबीस','पच्चीस'];
 const PARALLAX = ['sky.png','far.png','mid.png','near.png'];
+const PFAC = [0.10,0.30,0.55,0.80];        // parallax scroll factors
+// canopy slots (fraction of tree width / height) to scatter mangoes
+const CANOPY = [{fx:-.20,fy:.26},{fx:.16,fy:.20},{fx:-.02,fy:.40},{fx:.22,fy:.38},
+  {fx:-.24,fy:.50},{fx:.05,fy:.18},{fx:-.12,fy:.56},{fx:.21,fy:.56}];
 
 const cv=document.getElementById('c'), ctx=cv.getContext('2d');
 let W=0,H=0,groundY=0,GRASS_Y=0;
-// GRASS_Y = screen row of the lane's grass line (the back edge of the path).
-// groundY = where the kid/tree/pot actually stand — down ON the dirt road,
-// a little below the grass line, so the kid walks on the road, not the edge.
+// GRASS_Y = screen row of the lane's grass edge; groundY = where actors stand (on the road)
 function resize(){ W=cv.width=innerWidth; H=cv.height=innerHeight;
-  GRASS_Y=Math.round(H*0.84); groundY=Math.round(H*0.90); }
+  GRASS_Y=Math.round(H*0.84); groundY=Math.round(H*0.95); }
 addEventListener('resize',resize); resize();
+function spanPx(){ return W*1.15; }          // world distance between trees
 
 // ---------- assets ----------
 const A={};
@@ -70,7 +87,7 @@ async function loadAll(){
   A.sprite=await loadImg('../assets/sprites/character_spritesheet.png');
   A.front=await loadImg('../assets/character/character_front.png');  // face-to-camera pose for intro
   A.tree=await loadImg('../assets/props/mango_tree.png');
-  A.pot=await loadImg('../assets/props/basket.png');   // container: woven basket
+  A.pot=await loadImg('../assets/props/basket.png');                 // container: woven basket
   A.mango=await loadImg('../assets/props/mango.png');
   A.json=window.SPRITE_JSON;
 }
@@ -102,87 +119,115 @@ const pop=()=>beep(660,.2,'sine',.35);
 const chime=()=>[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.3,'triangle',.3),i*140));
 
 // ---------- state ----------
-let phase='ready', pt=0, bubble='', count=0, popup=null, confetti=[], jumped=false;
-const kid={ x:0,y:0,vy:0,onGround:true, mode:'idle', animT:0 };
-let mangoes=[];
+let phase='ready', pt=0, bubble='', popup=null, confetti=[], paused=false;
+let cam=0, camTarget=0;            // camera position in "tree units" (float)
+let ti=0, count=0, total=0, jumped=false, introSaid=false;
+let trees=[], mangoes=[];
+const kid={ y:0,vy:0,onGround:true, mode:'idle', animT:0 };
 
-// layout helpers (recomputed each frame -> responsive)
-const L=()=>({
-  treeX:W*0.74, treeH:H*0.52, treeTopY:groundY-H*0.52,
-  potX:W*0.50, potH:H*0.19,
-  kidStartX:W*0.06, kidStopX:W*0.30, kidH:H*0.26,
-});
-const SLOTS=[{fx:-.18,fy:.30},{fx:.14,fy:.24},{fx:-.02,fy:.42},{fx:.22,fy:.40},{fx:-.22,fy:.52}];
-function treeW(l){ return A.tree? A.tree.width*(l.treeH/A.tree.height):l.treeH; }
-function mangoHome(i){ const l=L(),tw=treeW(l);
-  return { x:l.treeX+SLOTS[i].fx*tw, y:l.treeTopY+SLOTS[i].fy*l.treeH }; }
-function potMouth(){ const l=L(); return { x:l.potX, y:groundY-l.potH*0.58 }; } // basket opening
-function potSlot(i){ const p=potMouth(), s=H*0.05;
-  return { x:p.x+((i%3)-1)*s, y:p.y-Math.floor(i/3)*s*0.7 }; }
+const SCROLL_PX=()=>Math.max(3.0, W*0.0038);   // world px scrolled per frame while walking
+const PX_PER_FRAME=()=>W*0.020;                // world px per animation frame (feet planted)
 
+// screen-position helpers (depend on cam)
+const KID_SX=()=>W*0.28, TREE_SX=()=>W*0.72, BASKET_SX=()=>W*0.50;
+function treeScreenX(i){ return TREE_SX() + (i-cam)*spanPx(); }
+function basketScreenX(i){ return BASKET_SX() + (i-cam)*spanPx(); }
+const treeH=()=>H*0.52, potH=()=>H*0.19;
+const mangoH=()=>H*0.072;
+function stackPos(i){ const col=(i%3)-1, row=Math.floor(i/3);
+  return { x:col*W*0.035, y:-row*H*0.028 }; }
+function basketOpenY(){ return groundY - potH()*0.58; }
+
+function mscreen(m){
+  if(m.state==='drag') return {x:m.dx,y:m.dy};
+  if(m.state==='basket'){ const st=stackPos(m.stackIdx);
+    return { x:basketScreenX(m.tree)+st.x, y:basketOpenY()+st.y }; }
+  // on the tree
+  const th=treeH(), tx=treeScreenX(m.tree), tyTop=groundY-th;
+  const tw=A.tree? A.tree.width*(th/A.tree.height):th;
+  return { x:tx+m.ox*tw, y:tyTop+m.oy*th };
+}
+
+function newGame(){
+  trees=[]; mangoes=[]; total=0; ti=0; count=0;
+  for(let i=0;i<N;i++){
+    const c=2+Math.floor(Math.random()*6);           // random 2..7 each play
+    trees.push({count:c, got:0});
+    const slots=CANOPY.slice().sort(()=>Math.random()-0.5).slice(0,c);
+    for(let k=0;k<c;k++) mangoes.push({tree:i, ox:slots[k].fx, oy:slots[k].fy, state:'tree', stackIdx:-1});
+  }
+}
 function startGame(){
-  phase='intro'; pt=0; bubble=''; count=0; popup=null; confetti=[]; jumped=false;
-  const l=L(); kid.x=l.kidStartX; kid.y=0; kid.vy=0; kid.onGround=true; kid.mode='talk'; kid.animT=0;
-  mangoes=[];
-  for(let i=0;i<TOTAL;i++){ const h=mangoHome(i); mangoes.push({state:'tree',slot:i,x:h.x,y:h.y}); }
+  newGame();
+  phase='intro'; pt=0; bubble=''; popup=null; confetti=[]; introSaid=false; jumped=false; paused=false;
+  document.getElementById('pause').textContent='⏸';
+  cam=-0.7; camTarget=-0.7;
+  kid.y=0; kid.vy=0; kid.onGround=true; kid.mode='talk'; kid.animT=0;
   say('बच्चों, आज हम गिनती सीखेंगे!');
 }
 function say(t){ bubble=t; speak(t); }
 
 // ---------- drawing ----------
-const mangoH=()=>H*0.075;
 function drawParallax(){
+  const span=spanPx();
   for(let i=0;i<4;i++){ const img=A.layers[i]; if(!img)continue;
-    const s=H/img.height,w=img.width*s; let x=(W-w)/2;   // centred, static
-    ctx.drawImage(img,x,0,w,H);
-    if(w<W){ ctx.drawImage(img,x-w,0,w,H); ctx.drawImage(img,x+w,0,w,H); }
+    const s=H/img.height, w=img.width*s;
+    const off=cam*span*PFAC[i];
+    let x=-(((off%w)+w)%w);
+    for(; x<W; x+=w) ctx.drawImage(img,x,0,w,H);
   }
 }
-// AI-generated grassy dirt lane (lane.png), chroma-keyed + made seamless by
-// scripts. LANE_GRASS_FRAC = where the solid grass line sits in the image, so
-// we can land it exactly on groundY (the line the kid walks on).
 const LANE_GRASS_FRAC=0.161;
 function drawGround(){ const img=A.ground;
   if(!img){ ctx.fillStyle='#d79a57'; ctx.fillRect(0,GRASS_Y,W,H-GRASS_Y); return; }
-  const Hs=(H-GRASS_Y)/(1-LANE_GRASS_FRAC); // scale so dirt reaches screen bottom
-  const top=GRASS_Y-LANE_GRASS_FRAC*Hs;     // grass line lands on GRASS_Y
+  const Hs=(H-GRASS_Y)/(1-LANE_GRASS_FRAC);
+  const top=GRASS_Y-LANE_GRASS_FRAC*Hs;
   const tw=img.width*(Hs/img.height);
-  for(let x=-tw;x<W+tw;x+=tw) ctx.drawImage(img,x,top,tw,Hs);
+  const off=cam*spanPx();                       // lane scrolls with the world
+  let x=-(((off%tw)+tw)%tw)-tw;
+  for(; x<W+tw; x+=tw) ctx.drawImage(img,x,top,tw,Hs);
 }
-function drawTree(){ const l=L(),img=A.tree; if(!img)return;
-  const h=l.treeH,w=img.width*(h/img.height);
-  ctx.drawImage(img,l.treeX-w/2,groundY-h+6,w,h);
+function drawTrees(){ const img=A.tree; if(!img)return;
+  const h=treeH(), w=img.width*(h/img.height);
+  for(let i=0;i<N;i++){ const sx=treeScreenX(i);
+    if(sx<-w || sx>W+w) continue;
+    ctx.drawImage(img, sx-w/2, groundY-h+6, w, h);
+  }
 }
-function drawPot(){ const l=L(),img=A.pot; if(!img)return;
-  const h=l.potH,w=img.width*(h/img.height);
-  ctx.drawImage(img,l.potX-w/2,groundY-h+4,w,h);
+function drawBaskets(){ const img=A.pot; if(!img)return;
+  const h=potH(), w=img.width*(h/img.height);
+  for(let i=0;i<N;i++){ const sx=basketScreenX(i);
+    if(sx<-w || sx>W+w) continue;
+    ctx.drawImage(img, sx-w/2, groundY-h+4, w, h);
+  }
 }
 function drawMango(m){ const img=A.mango; if(!img)return;
-  const h=mangoH(),w=img.width*(h/img.height);
-  ctx.drawImage(img,m.x-w/2,m.y-h/2,w,h);
+  const s=mscreen(m), h=mangoH(), w=img.width*(h/img.height);
+  if(s.x<-w||s.x>W+w) return;
+  ctx.drawImage(img, s.x-w/2, s.y-h/2, w, h);
 }
-function drawKid(){ const J=A.json;
-  const l=L();
+function drawKid(){ const J=A.json; const kx=KID_SX();
   // intro: child faces the camera so the face is visible while greeting
   if(phase==='intro' && A.front){
-    const fr=A.front, dh=l.kidH, dw=fr.width*(dh/fr.height);
+    const fr=A.front, dh=H*0.26, dw=fr.width*(dh/fr.height);
     const foot=groundY-kid.y+10;
-    ctx.drawImage(fr, kid.x-dw/2, foot-dh, dw, dh);
+    ctx.drawImage(fr, kx-dw/2, foot-dh, dw, dh);
     return;
   }
   const sp=A.sprite; if(!sp||!J)return;
   let r;
   if(kid.mode==='walk'){ const a=J.animations.walk; r=a.frames[Math.floor(kid.animT)%a.count]; }
   else if(kid.mode==='talk'){ const a=J.animations.wave; r=a.frames[Math.floor(kid.animT)%a.count]; }
-  else { const a=J.animations.wave; r=a.frames[a.count-1]; }        // idle: still stand
-  const dh=l.kidH, dw=J.frameWidth*(dh/J.frameHeight);
+  else { const a=J.animations.wave; r=a.frames[a.count-1]; }
+  const dh=H*0.26, dw=J.frameWidth*(dh/J.frameHeight);
   const foot=groundY-kid.y+10;
-  ctx.drawImage(sp,r.x,r.y,r.w,r.h, kid.x-dw/2, foot-dh, dw, dh);
+  ctx.drawImage(sp,r.x,r.y,r.w,r.h, kx-dw/2, foot-dh, dw, dh);
 }
 function drawBubble(){ if(!bubble)return;
-  const l=L(); const fs=Math.max(16,H*0.032); ctx.font='700 '+fs+'px "Nirmala UI",system-ui,sans-serif';
+  const kx=KID_SX(); const fs=Math.max(16,H*0.032);
+  ctx.font='700 '+fs+'px "Nirmala UI",system-ui,sans-serif';
   const pad=fs*0.7, tw=ctx.measureText(bubble).width, bw=tw+pad*2, bh=fs+pad*1.4;
-  let bx=kid.x, by=(groundY-kid.y+10)-l.kidH-bh-10;
+  let bx=kx, by=(groundY-kid.y+10)-H*0.26-bh-10;
   bx=Math.max(bw/2+8,Math.min(W-bw/2-8,bx)); by=Math.max(8,by);
   ctx.fillStyle='#fff'; ctx.strokeStyle='#ffb300'; ctx.lineWidth=4;
   roundRect(bx-bw/2,by,bw,bh,16); ctx.fill(); ctx.stroke();
@@ -194,17 +239,18 @@ function drawBubble(){ if(!bubble)return;
 function roundRect(x,y,w,h,r){ ctx.beginPath();
   ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
   ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
-function drawCounter(){
-  const fs=Math.max(20,H*0.045); ctx.font='800 '+fs+'px system-ui';
-  ctx.textAlign='left'; ctx.textBaseline='top';
-  ctx.lineWidth=5; ctx.strokeStyle='rgba(0,0,0,.35)'; ctx.fillStyle='#fff';
-  const t='🥭 '+count+' / '+TOTAL;
-  ctx.strokeText(t,16,14); ctx.fillText(t,16,14);
+function drawHud(){
+  const fs=Math.max(17,H*0.038); ctx.font='800 '+fs+'px system-ui';
+  ctx.textAlign='left'; ctx.textBaseline='top'; ctx.lineWidth=5;
+  const lines=['🌳 पेड़ '+(ti+1)+'/'+N, '🥭 इस पेड़: '+count+'/'+trees[ti].count, 'कुल: '+total];
+  lines.forEach((t,i)=>{ const y=12+i*fs*1.25;
+    ctx.strokeStyle='rgba(0,0,0,.35)'; ctx.strokeText(t,16,y);
+    ctx.fillStyle='#fff'; ctx.fillText(t,16,y); });
 }
 function drawPopup(){ if(!popup)return;
   const k=popup.t; const scale=1+Math.min(k,.3)*1.2; const alpha=1-Math.max(0,(k-.6)/.6);
   ctx.save(); ctx.globalAlpha=Math.max(0,alpha);
-  ctx.translate(W/2,H*0.32); ctx.scale(scale,scale);
+  ctx.translate(W/2,H*0.30); ctx.scale(scale,scale);
   ctx.textAlign='center'; ctx.textBaseline='middle';
   ctx.font='900 '+(H*0.16)+'px system-ui'; ctx.lineWidth=10; ctx.strokeStyle='#c15a00'; ctx.fillStyle='#ffd21e';
   ctx.strokeText(popup.d,0,0); ctx.fillText(popup.d,0,0);
@@ -214,73 +260,78 @@ function drawPopup(){ if(!popup)return;
 }
 function drawConfetti(){ for(const c of confetti){ ctx.save(); ctx.translate(c.x,c.y); ctx.rotate(c.r);
   ctx.fillStyle=c.c; ctx.fillRect(-5,-8,10,16); ctx.restore(); } }
+function drawPauseBanner(){ if(!paused)return;
+  ctx.fillStyle='rgba(10,20,30,.35)'; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.font='800 '+(H*0.07)+'px "Nirmala UI",system-ui'; ctx.fillText('⏸ रुका हुआ',W/2,H/2);
+}
 
 // ---------- update ----------
 function update(dt){
   pt+=dt;
-  if(kid.mode==='walk'||kid.mode==='talk') kid.animT+=0.14;
-  // jump physics
   if(!kid.onGround){ kid.y+=kid.vy; kid.vy-=0.8; if(kid.y<=0){kid.y=0;kid.vy=0;kid.onGround=true;} }
+  if(kid.mode==='talk') kid.animT+=0.14;   // wave while talking; walk advances with scroll
 
   if(phase==='intro'){
-    if(pt>2600 && bubble!=='चलो मेरे साथ!'){ say('चलो मेरे साथ!'); }
-    if(pt>4600){ phase='walk'; pt=0; kid.mode='walk'; jumped=false; kid.animT=4; } // start on left-leg step
+    if(pt>2400 && !introSaid){ say('चलो मेरे साथ!'); introSaid=true; }
+    if(pt>4200){ phase='walk'; pt=0; kid.mode='walk'; kid.animT=4; jumped=false; camTarget=0; }
   }
-  else if(phase==='walk'){
-    const l=L(); kid.x+=2.4;
-    if(!jumped && kid.x>(l.kidStartX+l.kidStopX)/2 && kid.onGround){ kid.vy=15; kid.onGround=false; jumped=true; }
-    if(kid.x>=l.kidStopX){ kid.x=l.kidStopX; phase='arrive'; pt=0; kid.mode='talk'; say('चलो, आम गिनते हैं!'); }
+  else if(phase==='walk' || phase==='move'){
+    const d=SCROLL_PX(); cam+=d/spanPx(); kid.animT+=d/PX_PER_FRAME();   // feet locked to ground scroll
+    if(phase==='walk' && !jumped && cam>-0.32 && kid.onGround){ kid.vy=15; kid.onGround=false; jumped=true; }
+    if(cam>=camTarget){ cam=camTarget; arriveAtTree(); }
   }
   else if(phase==='arrive'){
-    if(pt>2600){ phase='count'; pt=0; kid.mode='idle'; say('आम को मटके में डालो'); }
+    if(pt>2000){ phase='count'; pt=0; kid.mode='idle'; say('आम को टोकरी में डालो'); }
   }
   else if(phase==='count'){
-    if(pt>3000 && bubble==='आम को मटके में डालो') bubble='';   // clear hint after a bit
-    // keep tree mangoes pinned to their slots (responsive)
-    for(const m of mangoes){ if(m.state==='tree'){ const h=mangoHome(m.slot); m.x=h.x; m.y=h.y; }
-      else if(m.state==='pot'){ const s=potSlot(m.potIndex); m.x=s.x; m.y=s.y; } }
-    if(count>=TOTAL){ phase='finishing'; pt=0; kid.mode='talk'; say('शाबाश! सब आम गिन लिए!'); chime(); spawnConfetti(); }
+    if(pt>2600 && bubble==='आम को टोकरी में डालो') bubble='';
+    if(count>=trees[ti].count) finishTree();
   }
-  else if(phase==='finishing'){
-    for(const m of mangoes){ if(m.state==='pot'){ const s=potSlot(m.potIndex); m.x=s.x; m.y=s.y; } }
-    if(pt>1800){ phase='done'; showDone(); }
+  else if(phase==='celebrate'){
+    if(pt>1700) nextTreeOrTally();
   }
-  // popup + confetti
   if(popup){ popup.t+=dt/1000; if(popup.t>1.3) popup=null; }
   for(const c of confetti){ c.x+=c.vx; c.y+=c.vy; c.vy+=0.25; c.r+=c.vr; }
   confetti=confetti.filter(c=>c.y<H+30);
 }
-function spawnConfetti(){ const cols=['#ff5252','#ffd21e','#2fb344','#2d8cff','#ff8f2e','#e24bd0'];
-  for(let i=0;i<120;i++) confetti.push({x:Math.random()*W,y:-20-Math.random()*H*0.5,
+function arriveAtTree(){ phase='arrive'; pt=0; kid.mode='talk';
+  say(ti===0?'चलो, इस पेड़ के आम गिनें!':'अब इस पेड़ के आम गिनें!'); }
+function finishTree(){ trees[ti].got=count; phase='celebrate'; pt=0; kid.mode='talk';
+  say('शाबाश!'); chime(); spawnConfetti(45); }
+function nextTreeOrTally(){
+  if(ti<N-1){ ti++; count=0; phase='move'; pt=0; kid.mode='walk'; camTarget=ti; bubble=''; }
+  else { phase='tally'; showTally(); }
+}
+function spawnConfetti(n){ const cols=['#ff5252','#ffd21e','#2fb344','#2d8cff','#ff8f2e','#e24bd0'];
+  for(let i=0;i<n;i++) confetti.push({x:Math.random()*W,y:-20-Math.random()*H*0.4,
     vx:(Math.random()-.5)*4, vy:2+Math.random()*3, r:Math.random()*6, vr:(Math.random()-.5)*.3,
     c:cols[i%cols.length]}); }
 
-function collect(m){ if(m.state!=='tree')return;
-  m.state='pot'; m.potIndex=count; count++;
-  const s=potSlot(m.potIndex); m.x=s.x; m.y=s.y;
-  popup={d:String(count), w:HIN[count], t:0};
-  speak(HIN[count]); pop();
-  bubble='';
+function collect(m){ if(m.state!=='tree'||m.tree!==ti)return;
+  m.state='basket'; m.stackIdx=count; count++; total++;
+  popup={d:String(count), w:HIN[count]||String(count), t:0};
+  speak(HIN[count]||String(count)); pop(); bubble='';
 }
 
 // ---------- render loop ----------
 let last=0;
 function loop(ts){ const dt=Math.min(50,ts-last); last=ts;
-  if(phase!=='ready') update(dt);
+  if(!paused && phase!=='ready' && phase!=='tally') update(dt);
   ctx.clearRect(0,0,W,H);
   drawParallax();
-  drawGround();                 // road drawn first so actors stand ON it
-  drawTree();
-  // tree mangoes behind the pot/kid
+  drawGround();
+  drawTrees();
   for(const m of mangoes) if(m.state==='tree') drawMango(m);
-  drawPot();
-  for(const m of mangoes) if(m.state==='pot') drawMango(m);
+  drawBaskets();
+  for(const m of mangoes) if(m.state==='basket') drawMango(m);
   drawKid();
   if(drag.m) drawMango(drag.m);
   drawBubble();
-  if(phase==='count'||phase==='finishing'||phase==='done') drawCounter();
+  if(phase==='count'||phase==='celebrate') drawHud();
   drawPopup();
   drawConfetti();
+  drawPauseBanner();
   requestAnimationFrame(loop);
 }
 
@@ -288,31 +339,45 @@ function loop(ts){ const dt=Math.min(50,ts-last); last=ts;
 const drag={m:null,sx:0,sy:0,moved:false};
 function pos(e){ const r=cv.getBoundingClientRect();
   const p=e.touches?e.touches[0]:e; return {x:p.clientX-r.left, y:p.clientY-r.top}; }
-function grabAt(x,y){ const rad=mangoH()*0.8;
+function grabAt(x,y){ const rad=mangoH()*0.9;
   for(let i=mangoes.length-1;i>=0;i--){ const m=mangoes[i];
-    if(m.state==='tree' && Math.hypot(m.x-x,m.y-y)<rad) return m; }
+    if(m.state==='tree' && m.tree===ti){ const s=mscreen(m);
+      if(Math.hypot(s.x-x,s.y-y)<rad) return m; } }
   return null; }
-function down(e){ if(phase!=='count')return; const p=pos(e); const m=grabAt(p.x,p.y);
-  if(m){ e.preventDefault(); drag.m=m; m.state='drag'; drag.sx=p.x; drag.sy=p.y; drag.moved=false; m.x=p.x; m.y=p.y; } }
+function down(e){ if(phase!=='count'||paused)return; const p=pos(e); const m=grabAt(p.x,p.y);
+  if(m){ e.preventDefault(); drag.m=m; m.state='drag'; drag.sx=p.x; drag.sy=p.y; drag.moved=false; m.dx=p.x; m.dy=p.y; } }
 function move(e){ if(!drag.m)return; e.preventDefault(); const p=pos(e);
-  drag.m.x=p.x; drag.m.y=p.y; if(Math.hypot(p.x-drag.sx,p.y-drag.sy)>10) drag.moved=true; }
+  drag.m.dx=p.x; drag.m.dy=p.y; if(Math.hypot(p.x-drag.sx,p.y-drag.sy)>10) drag.moved=true; }
 function up(e){ if(!drag.m)return; const m=drag.m; drag.m=null;
-  const pm=potMouth(), overPot=Math.hypot(m.x-pm.x,m.y-pm.y)<L().potH*1.1;
-  if(overPot || !drag.moved){ m.state='tree'; collect(m); }   // drop in pot OR tap -> collect
-  else { m.state='tree'; const h=mangoHome(m.slot); m.x=h.x; m.y=h.y; } }
+  const bx=basketScreenX(ti), by=basketOpenY();
+  const overB=Math.hypot(m.dx-bx,m.dy-by)<potH()*1.2;
+  if(overB || !drag.moved){ m.state='tree'; collect(m); }   // drop in basket OR tap -> collect
+  else m.state='tree'; }
 cv.addEventListener('mousedown',down); addEventListener('mousemove',move); addEventListener('mouseup',up);
 cv.addEventListener('touchstart',down,{passive:false}); cv.addEventListener('touchmove',move,{passive:false}); addEventListener('touchend',up);
 
-// ---------- overlays ----------
+// ---------- overlays & controls ----------
 function unlockAudio(){ const c=ac(); if(c&&c.state==='suspended')c.resume();
   if('speechSynthesis'in window){ try{speechSynthesis.resume();}catch(e){} loadVoices(); } }
 document.getElementById('startbtn').onclick=()=>{ unlockAudio();
   document.getElementById('startov').style.display='none'; startGame(); };
-document.getElementById('againbtn').onclick=()=>{ document.getElementById('doneov').style.display='none'; startGame(); };
-function showDone(){ document.getElementById('donetext').textContent='तुमने '+HIN[TOTAL]+' आम गिन लिए! 🥭';
-  document.getElementById('doneov').style.display='grid'; }
-document.getElementById('sound').onclick=e=>{ soundOn=!soundOn; e.target.textContent=soundOn?'🔊':'🔇';
+document.getElementById('againbtn').onclick=()=>{ document.getElementById('tallyov').style.display='none'; startGame(); };
+function showTally(){
+  let rows='';
+  for(let i=0;i<N;i++){ const g=trees[i].got;
+    rows+='<div class="trow"><span>🌳 पेड़ '+(i+1)+'</span>'+
+      '<span class="mg">'+'🥭'.repeat(g)+'</span>'+
+      '<span class="num">'+g+'</span></div>'; }
+  document.getElementById('tallyrows').innerHTML=rows;
+  document.getElementById('tallytotal').textContent=total;
+  say('आज हमने कुल '+(HIN[total]||total)+' आम गिने! शाबाश!');
+  chime(); spawnConfetti(120);
+  document.getElementById('tallyov').style.display='grid';
+}
+document.getElementById('sound').onclick=e=>{ soundOn=!soundOn; e.currentTarget.textContent=soundOn?'🔊':'🔇';
   if(!soundOn && 'speechSynthesis'in window) speechSynthesis.cancel(); };
+document.getElementById('pause').onclick=e=>{ paused=!paused; e.currentTarget.textContent=paused?'▶':'⏸';
+  if('speechSynthesis'in window){ try{ paused?speechSynthesis.pause():speechSynthesis.resume(); }catch(_){} } };
 
 loadAll().then(()=>requestAnimationFrame(loop));
 </script>
