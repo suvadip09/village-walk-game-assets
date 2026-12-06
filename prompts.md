@@ -223,7 +223,7 @@ Output: `assets/textures/lane.png` (seamless, grass line measured at 16% from to
 > Build a single-file HTML5 Canvas game (Kiddopia-style) for Grade 3. A village
 > child appears and says, in Hindi, "बच्चों, आज हम गिनती सीखेंगे!", walks in and
 > jumps once, then stops by the mango tree and says "आम को मटके में डालो". The
-> player drags (or taps) each of the 5 mangoes from the tree into the clay pot;
+> player drags (or taps) each of the 5 mangoes from the tree into a woven basket;
 > as each one drops the child pronounces the number out loud in Hindi (एक, दो,
 > तीन, चार, पाँच) via the Web Speech API and a big Devanagari digit pops up. When
 > all are counted the child says "शाबाश! सब आम गिन लिए!" with confetti and a
@@ -232,5 +232,21 @@ Output: `assets/textures/lane.png` (seamless, grass line measured at 16% from to
 
 Output: `demo/index.html` (the playable counting game)
 The earlier side-scroller build is kept as `demo/sidescroller.html`.
+
+### Basket (counting container)
+The clay pot from the prop pack (#2) was swapped for a friendlier woven basket.
+
+**Image-generation prompt (ChatGPT / DALL·E):**
+```
+A single 2D cartoon cane/bamboo basket (Indian woven basket, empty, wide round
+opening at the top, slight front angle so you can see into it). Bright flat clean
+cartoon style, bold outlines, children's mobile game art. Centered with space
+around it. Background is ONE flat SOLID BRIGHT MAGENTA (#FF00FF). No text, no
+ground shadow, no other objects.
+```
+**Claude prompt (processing):** key out the magenta, trim, save as
+`assets/props/basket.png`; re-aim the game's mango drop target and the pile of
+collected mangoes to the basket's opening.
+Scripts: `scripts/chroma_key.py`. Output: `assets/props/basket.png`
 
 ---

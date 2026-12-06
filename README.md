@@ -10,7 +10,7 @@ built with an **AI-for-generation / code-for-everything-else** pipeline.
 
 **Theme:** an Indian village. **Demo:** a **Hindi counting game** (Kiddopia-style)
 — a village child greets the player, walks the village lane, then the player drags
-mangoes from the tree into a clay pot while the child counts them aloud in Hindi
+mangoes from the tree into a woven basket while the child counts them aloud in Hindi
 (एक, दो, तीन…). The earlier walk-across side-scroller is kept as
 `demo/sidescroller.html`.
 
@@ -19,7 +19,7 @@ mangoes from the tree into a clay pot while the child counts them aloud in Hindi
 ## 🎮 The demos
 | File | What it shows |
 |---|---|
-| `demo/index.html` | **The playable game** — fullscreen Hindi counting game: the child greets you, walks the lane and jumps, then you drag/tap the 5 mangoes from the tree into the clay pot and the child counts each one aloud in Hindi (एक, दो, तीन, चार, पाँच) with a big Devanagari digit, finishing with confetti and *फिर से खेलें* (play again). Single file, works from `file://`. |
+| `demo/index.html` | **The playable game** — fullscreen Hindi counting game: the child greets you, walks the lane and jumps, then you drag/tap the 5 mangoes from the tree into the basket and the child counts each one aloud in Hindi (एक, दो, तीन, चार, पाँच) with a big Devanagari digit, finishing with confetti and *फिर से खेलें* (play again). Single file, works from `file://`. |
 | `demo/sidescroller.html` | The earlier walk-across side-scroller build (kept for reference). |
 | `demo/parallax.html` | The 4 background layers scrolling at different speeds. |
 | `demo/tile-test.html` | The ground texture tiled 3×3 with a toggle proving no seams. |

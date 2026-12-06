@@ -70,7 +70,7 @@ async function loadAll(){
   A.sprite=await loadImg('../assets/sprites/character_spritesheet.png');
   A.front=await loadImg('../assets/character/character_front.png');  // face-to-camera pose for intro
   A.tree=await loadImg('../assets/props/mango_tree.png');
-  A.pot=await loadImg('../assets/props/clay_pot.png');
+  A.pot=await loadImg('../assets/props/basket.png');   // container: woven basket
   A.mango=await loadImg('../assets/props/mango.png');
   A.json=window.SPRITE_JSON;
 }
@@ -109,14 +109,14 @@ let mangoes=[];
 // layout helpers (recomputed each frame -> responsive)
 const L=()=>({
   treeX:W*0.74, treeH:H*0.52, treeTopY:groundY-H*0.52,
-  potX:W*0.50, potH:H*0.17,
+  potX:W*0.50, potH:H*0.19,
   kidStartX:W*0.06, kidStopX:W*0.30, kidH:H*0.26,
 });
 const SLOTS=[{fx:-.18,fy:.30},{fx:.14,fy:.24},{fx:-.02,fy:.42},{fx:.22,fy:.40},{fx:-.22,fy:.52}];
 function treeW(l){ return A.tree? A.tree.width*(l.treeH/A.tree.height):l.treeH; }
 function mangoHome(i){ const l=L(),tw=treeW(l);
   return { x:l.treeX+SLOTS[i].fx*tw, y:l.treeTopY+SLOTS[i].fy*l.treeH }; }
-function potMouth(){ const l=L(); return { x:l.potX, y:groundY-l.potH*0.72 }; }
+function potMouth(){ const l=L(); return { x:l.potX, y:groundY-l.potH*0.58 }; } // basket opening
 function potSlot(i){ const p=potMouth(), s=H*0.05;
   return { x:p.x+((i%3)-1)*s, y:p.y-Math.floor(i/3)*s*0.7 }; }
 
